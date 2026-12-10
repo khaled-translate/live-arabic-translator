@@ -52,7 +52,8 @@ final class PiPManager: NSObject, ObservableObject {
         }
 
         if lastCaption.isEmpty {
-            show("الترجمة العربية المباشرة")
+            // Never leave the window looking idle: say what it is waiting for.
+            show("بانتظار صوت البث… ابدأ البث من مركز التحكم")
         }
         controller?.startPictureInPicture()
     }

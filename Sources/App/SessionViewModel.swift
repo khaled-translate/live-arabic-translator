@@ -27,6 +27,10 @@ final class SessionViewModel: ObservableObject {
     private let autoDetector = LanguageAutoDetector()
     private let isUITesting = ProcessInfo.processInfo.arguments.contains("-uiTesting")
     private var subscriptions: Set<AnyCancellable> = []
+    private var watchdog: Task<Void, Never>?
+    private var startedAt = Date()
+    private var lastFrameAt: Date?
+    private var warnedAboutSilence = false
 
     init() {
         server.onFrame = { [weak self] frame in
@@ -119,12 +123,16 @@ final class SessionViewModel: ObservableObject {
 
     func start() {
         guard !isRunning else { return }
+        startedAt = Date()
+        lastFrameAt = nil
+        warnedAboutSilence = false
         server.start()
         do {
             try transcriber.start()
             isRunning = true
             onDeviceSpeech = transcriber.usesOnDeviceRecognition
             log("Listening for broadcast audio in \(activeLanguage)")
+            startWatchdog()
         } catch {
             log("Could not start transcription: \(error.localizedDescription)")
         }
@@ -132,6 +140,8 @@ final class SessionViewModel: ObservableObject {
 
     func stop() {
         isRunning = false
+        watchdog?.cancel()
+        watchdog = nil
         transcriber.stop()
         server.stop()
         assembler.reset()
@@ -149,9 +159,41 @@ final class SessionViewModel: ObservableObject {
         pipError = pip.lastError
     }
 
+    /// Tells him what the floating window is waiting for instead of sitting there with a placeholder.
+    private func startWatchdog() {
+        watchdog?.cancel()
+        watchdog = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 1_500_000_000)
+                guard let self, self.isRunning else { return }
+                self.updateAudioNotice()
+            }
+        }
+    }
+
+    private func updateAudioNotice() {
+        guard pip.isActive else { return }
+        let now = Date()
+        if framesReceived == 0 {
+            let waited = now.timeIntervalSince(startedAt)
+            if waited > 15 {
+                pip.show("لا يصل صوت. ابدأ البث من مركز التحكم واختر Live Arabic")
+                if !warnedAboutSilence {
+                    warnedAboutSilence = true
+                    log("No audio has arrived on port \(SharedConfig.audioPort). Start the broadcast from Control Center and choose Live Arabic.")
+                }
+            } else if waited > 3 {
+                pip.show("بانتظار صوت البث…")
+            }
+        } else if let last = lastFrameAt, now.timeIntervalSince(last) > 8 {
+            pip.show("توقف صوت البث. أوقف البث وأعد تشغيله")
+        }
+    }
+
     private func handle(frame: AudioFrame) {
         guard isRunning else { return }
         framesReceived += 1
+        lastFrameAt = Date()
         if framesReceived == 1, !pip.isActive {
             toggleFloatingCaptions()
             log(pip.isActive ? "Floating captions started with the first audio frame"
