@@ -77,6 +77,12 @@ final class SessionViewModel: ObservableObject {
         await translator.refreshAvailability()
         translator.warmUp()
         start()
+        // Picture in Picture needs the caption layer on screen and the app in the foreground to
+        // start. Starting it here means it is already running before the first broadcast.
+        if !pip.isActive {
+            toggleFloatingCaptions()
+            log(pip.isActive ? "Floating captions started" : "Floating captions did not start: \(pip.lastError ?? "unknown reason")")
+        }
     }
 
     func setSourceLanguage(_ code: String) {
@@ -136,6 +142,11 @@ final class SessionViewModel: ObservableObject {
     private func handle(frame: AudioFrame) {
         guard isRunning else { return }
         framesReceived += 1
+        if framesReceived == 1, !pip.isActive {
+            toggleFloatingCaptions()
+            log(pip.isActive ? "Floating captions started with the first audio frame"
+                             : "Floating captions did not start: \(pip.lastError ?? "unknown reason")")
+        }
         transcriber.append(frame)
     }
 

@@ -48,6 +48,10 @@ struct ContentView: View {
                                     onDeviceSpeech: model.onDeviceSpeech)
 
                 Section {
+                    PiPPreviewView(manager: model.pip)
+                        .frame(height: 120)
+                        .clipShape(RoundedRectangle(cornerRadius: 10))
+                        .accessibilityIdentifier("pipPreview")
                     Toggle("Float captions over other apps", isOn: Binding(
                         get: { model.pipActive },
                         set: { _ in model.toggleFloatingCaptions() }
@@ -61,7 +65,7 @@ struct ContentView: View {
                 } header: {
                     Text("Floating captions")
                 } footer: {
-                    Text("Uses a Picture in Picture window, the only way iOS lets an app stay on top of Instagram, TikTok or YouTube.")
+                    Text("Uses a Picture in Picture window, the only way iOS lets an app stay on top of Instagram, TikTok or YouTube. Keep this app open until the floating window appears; after that it keeps running while you watch something else.")
                 }
 
                 Section("Live captions") {
