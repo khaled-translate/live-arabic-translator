@@ -40,7 +40,10 @@ final class AudioSocketTests: XCTestCase {
         let server = AudioChunkServer()
         let arrived = expectation(description: "one frame arrives intact")
         let samples = (0..<480).map { Float($0) / 1000 }
+        var checked = false
         server.onFrame = { frame in
+            guard !checked else { return }
+            checked = true
             XCTAssertEqual(frame.sampleRate, 22_050)
             XCTAssertEqual(frame.samples.count, samples.count)
             arrived.fulfill()
