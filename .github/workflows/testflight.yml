@@ -54,7 +54,7 @@ jobs:
           xcodegen generate
 
           BUILD="$BUILD_INPUT"
-          if [ -z "$BUILD" ]; then BUILD=$(( $(date +%s) / 60 )); fi
+          if [ -z "$BUILD" ]; then BUILD=$(date -u +%Y%m%d%H%M); fi
           echo "BUILD_NUMBER=$BUILD" >> "$GITHUB_ENV"
           echo "archiving build $BUILD"
 
