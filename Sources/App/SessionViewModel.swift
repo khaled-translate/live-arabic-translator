@@ -75,6 +75,7 @@ final class SessionViewModel: ObservableObject {
         onDeviceSpeech = transcriber.supportsOnDeviceRecognition
         languageSupport = await LanguageCatalog.allSupport()
         await translator.refreshAvailability()
+        translator.warmUp()
         start()
     }
 

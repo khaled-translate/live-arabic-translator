@@ -59,6 +59,16 @@ final class TranslationCoordinator: ObservableObject {
         }
     }
 
+    /// Starts the translation session early, so the model download prompt appears when the app
+    /// opens instead of in the middle of a broadcast.
+    func warmUp() {
+        requestTranslation(of: "hello",
+                           completion: { _ in },
+                           failure: { [weak self] message in
+                               Task { @MainActor in self?.note("warm up: \(message)") }
+                           })
+    }
+
     /// Driven by the SwiftUI `.translationTask` modifier on the root view.
     func run(session: TranslationSession) async {
         note("translation session: \(sourceLanguage.minimalIdentifier) -> \(targetLanguage.minimalIdentifier)")
