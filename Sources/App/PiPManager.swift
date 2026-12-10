@@ -52,7 +52,7 @@ final class PiPManager: NSObject, ObservableObject {
         }
 
         if lastCaption.isEmpty {
-            show("Live Arabic captions")
+            show("الترجمة العربية المباشرة")
         }
         controller?.startPictureInPicture()
     }

@@ -25,6 +25,7 @@ final class SessionViewModel: ObservableObject {
     private let assembler = CaptionAssembler()
     private let autoDetector = LanguageAutoDetector()
     private let isUITesting = ProcessInfo.processInfo.arguments.contains("-uiTesting")
+    private var subscriptions: Set<AnyCancellable> = []
 
     init() {
         server.onFrame = { [weak self] frame in
@@ -42,6 +43,14 @@ final class SessionViewModel: ObservableObject {
         transcriber.onError = { [weak self] message in
             Task { @MainActor in self?.log("Speech: \(message)") }
         }
+        translator.onStatus = { [weak self] message in
+            Task { @MainActor in self?.log(message) }
+        }
+        // The translator publishes its session configuration on its own object; without this the
+        // view never re-renders when a translation is queued and the session may never start.
+        translator.objectWillChange.sink { [weak self] _ in
+            Task { @MainActor in self?.objectWillChange.send() }
+        }.store(in: &subscriptions)
     }
 
     var usableLanguages: [LanguageOption] {

@@ -20,6 +20,13 @@ final class TranslationCoordinator: ObservableObject {
     /// When false (the CI self test), a missing model is reported instead of downloaded.
     var allowModelDownload = true
 
+    /// Status lines go to the on-screen log so the phone shows what the translator did.
+    var onStatus: ((String) -> Void)?
+
+    private func note(_ text: String) {
+        onStatus?(text)
+    }
+
     private var queue: [PendingTranslation] = []
     private var prepared = false
 
@@ -54,6 +61,7 @@ final class TranslationCoordinator: ObservableObject {
 
     /// Driven by the SwiftUI `.translationTask` modifier on the root view.
     func run(session: TranslationSession) async {
+        note("translation session: \(sourceLanguage.minimalIdentifier) -> \(targetLanguage.minimalIdentifier)")
         if !prepared {
             prepared = true
             if !allowModelDownload {
@@ -68,8 +76,10 @@ final class TranslationCoordinator: ObservableObject {
                 do {
                     try await session.prepareTranslation()
                     availabilityText = "Arabic translation models ready"
+                    note("models ready for \(targetLanguage.minimalIdentifier)")
                 } catch {
                     availabilityText = "Arabic translation models unavailable: \(error.localizedDescription)"
+                    note("model preparation failed: \(error.localizedDescription)")
                 }
             }
         }
@@ -79,9 +89,16 @@ final class TranslationCoordinator: ObservableObject {
             pendingCount = queue.count
             do {
                 let response = try await session.translate(pending.text)
-                let restored = ProfanityMap.shared.restore(response.targetText, tokens: pending.tokens)
+                let output = response.targetText.trimmingCharacters(in: .whitespacesAndNewlines)
+                note("translated \(pending.text.count) chars -> \(output.prefix(48))")
+                if output == pending.text.trimmingCharacters(in: .whitespacesAndNewlines), pending.text.count > 12 {
+                    pending.failure("المترجم رجّع النص الأصلي بدون ترجمة")
+                    continue
+                }
+                let restored = ProfanityMap.shared.restore(output, tokens: pending.tokens)
                 pending.completion(LevantineGlossary.apply(to: restored))
             } catch {
+                note("translation failed: \(error.localizedDescription)")
                 pending.failure(error.localizedDescription)
             }
         }
