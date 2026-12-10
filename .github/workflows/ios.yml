@@ -44,7 +44,18 @@ jobs:
             -destination "platform=iOS Simulator,id=$SIM_UDID" \
             -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO \
-            2>&1 | tee build.log | tail -n 80
+            2>&1 | tee build.log
+          STATUS=${PIPESTATUS[0]}
+          echo "--- last 40 lines ---"
+          tail -n 40 build.log
+          if [ "$STATUS" -ne 0 ]; then
+            echo "--- errors ---"
+            grep -n "error:" build.log | tail -n 20 || echo "no error lines"
+            grep "error:" build.log | tail -n 5 | while IFS= read -r line; do
+              echo "::error::$line"
+            done
+            exit "$STATUS"
+          fi
 
       - name: Prepare simulator
         run: |
@@ -55,12 +66,31 @@ jobs:
       - name: Run unit and UI tests
         run: |
           set -o pipefail
-          xcodebuild test-without-building \
-            -project LiveArabicTranslator.xcodeproj \
-            -scheme LiveArabicTranslator \
-            -destination "platform=iOS Simulator,id=$SIM_UDID" \
-            -derivedDataPath build \
-            2>&1 | tee test.log | tail -n 80
+          xcrun simctl boot "$SIM_UDID" 2>/dev/null || true
+          xcrun simctl bootstatus "$SIM_UDID" -b || true
+          for attempt in 1 2; do
+            echo "=== test attempt $attempt ==="
+            if xcodebuild test-without-building \
+              -project LiveArabicTranslator.xcodeproj \
+              -scheme LiveArabicTranslator \
+              -destination "platform=iOS Simulator,id=$SIM_UDID" \
+              -derivedDataPath build \
+              2>&1 | tee test.log; then
+              echo "--- tests passed ---"
+              tail -n 30 test.log
+              exit 0
+            fi
+            echo "--- attempt $attempt failed, last 60 lines ---"
+            tail -n 60 test.log
+            grep "error:" test.log | tail -n 5 | while IFS= read -r line; do
+              echo "::error::$line"
+            done
+            xcrun simctl shutdown "$SIM_UDID" 2>/dev/null || true
+            sleep 20
+            xcrun simctl boot "$SIM_UDID" 2>/dev/null || true
+            xcrun simctl bootstatus "$SIM_UDID" -b || true
+          done
+          exit 1
 
       - name: Screenshot the app in the simulator
         if: always()
@@ -70,7 +100,7 @@ jobs:
           xcrun simctl bootstatus "$SIM_UDID" -b || true
           APP=$(find build/Build/Products/Debug-iphonesimulator -maxdepth 1 -name "LiveArabicTranslator.app" | head -1)
           if [ -n "$APP" ]; then
-            xcrun simctl install "$SIM_UDID" "$APP"
+            xcrun simctl install "$SIM_UDID" "$APP" || true
             xcrun simctl launch "$SIM_UDID" com.khaledtranslate.livearabictranslator -uiTesting || true
             sleep 8
             xcrun simctl io "$SIM_UDID" screenshot /tmp/ci/screenshot.png || true
@@ -80,6 +110,7 @@ jobs:
 
       - name: Publish logs to ci-log branch
         if: always()
+        continue-on-error: true
         run: |
           set -x
           git config user.name "ci-bot"
@@ -88,10 +119,10 @@ jobs:
           cp build.log /tmp/ci/build.log 2>/dev/null || echo "no build log" > /tmp/ci/build.log
           cp test.log /tmp/ci/test.log 2>/dev/null || echo "no test log" > /tmp/ci/test.log
           xcrun simctl list devices available > /tmp/ci/simulators.txt 2>&1 || true
-          git checkout --orphan ci-log-tmp
-          git rm -rf . > /dev/null
+          git checkout --orphan ci-log-tmp || true
+          git rm -rf . > /dev/null 2>&1 || true
           mkdir -p ci
           cp /tmp/ci/* ci/
           git add -A ci
-          git commit -m "CI log $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          git commit -m "CI log $(date -u +%Y-%m-%dT%H:%M:%SZ)" || true
           git push -f origin ci-log-tmp:ci-log
