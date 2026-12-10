@@ -76,7 +76,7 @@ jobs:
           xcrun altool --upload-app --type ios -f "$IPA" \
             --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID" --verbose
 
-      - name: Publish the log to the ci-log branch
+      - name: Publish the log to the tf-log branch
         if: always()
         continue-on-error: true
         run: |
@@ -91,4 +91,4 @@ jobs:
           cp /tmp/tfpub/* ci/
           git add -A ci
           git commit -m "TestFlight log $(date -u +%Y-%m-%dT%H:%M:%SZ)" || true
-          git push -f origin tf-log-tmp:ci-log
+          git push -f origin tf-log-tmp:tf-log
