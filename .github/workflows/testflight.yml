@@ -83,6 +83,15 @@ jobs:
             -authenticationKeyIssuerID "$ASC_ISSUER_ID"
           ls -l "$RUNNER_TEMP/export"
 
+          APP_PLIST="$RUNNER_TEMP/App.xcarchive/Products/Applications/LiveArabicTranslator.app/Info.plist"
+          BUILT_ID=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP_PLIST")
+          BUILT_NAME=$(/usr/libexec/PlistBuddy -c "Print :CFBundleDisplayName" "$APP_PLIST" 2>/dev/null || echo "LiveArabicTranslator")
+          echo "built app: $BUILT_NAME / $BUILT_ID"
+          if [ "$BUILT_ID" != "com.khaledtranslate.livearabictranslator" ]; then
+            echo "::error::refusing to upload: bundle id is $BUILT_ID, not this project"
+            exit 1
+          fi
+
           IPA=$(find "$RUNNER_TEMP/export" -maxdepth 1 -name "*.ipa" | head -1)
           echo "uploading $IPA"
           xcrun altool --upload-app --type ios -f "$IPA" \
