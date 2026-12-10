@@ -25,6 +25,7 @@ final class SessionViewModel: ObservableObject {
     private let transcriber = SpeechTranscriber()
     private let assembler = CaptionAssembler()
     private let autoDetector = LanguageAutoDetector()
+    private let captureSelfTest = CaptureSelfTest()
     private let isUITesting = ProcessInfo.processInfo.arguments.contains("-uiTesting")
     private var subscriptions: Set<AnyCancellable> = []
     private var watchdog: Task<Void, Never>?
@@ -119,6 +120,8 @@ final class SessionViewModel: ObservableObject {
         @unknown default: speechAuthorization = "Unknown"
         }
 
+        let mic = await CaptureSelfTest.requestMicrophone()
+        log("Microphone permission: \(mic)")
         onDeviceSpeech = transcriber.supportsOnDeviceRecognition
         languageSupport = await LanguageCatalog.allSupport()
         await translator.refreshAvailability()
@@ -228,7 +231,7 @@ final class SessionViewModel: ObservableObject {
                 if self.statsTick % 3 == 0 {
                     let stats = self.server.takeStats()
                     self.noteWindowPeak(stats.peak)
-                    self.log("socket: \(stats.frames) frames, \(stats.bytes) bytes, peak \(String(format: "%.3f", stats.peak)), \(stats.connections) conn, session \(self.transcriber.sessionCategory) | speech: \(self.transcriber.appendedFrames) handed, \(self.transcriber.partialCount) partials, task \(self.transcriber.isRunning ? "running" : "stopped")")
+                    self.log("socket: \(stats.frames) frames, \(stats.bytes) bytes, peak \(String(format: "%.3f", stats.peak)) max \(String(format: "%.3f", stats.maxPeak)), \(stats.connections) conn, session \(self.transcriber.sessionCategory) | speech: \(self.transcriber.appendedFrames) handed, \(self.transcriber.partialCount) partials, task \(self.transcriber.isRunning ? "running" : "stopped")")
                 }
                 self.retryWithoutOnDeviceIfSilent()
             }
@@ -334,6 +337,12 @@ final class SessionViewModel: ObservableObject {
                 log("Audio arrived, asked for the floating window")
             }
             if pip.isActive { pip.show("وصل الصوت. عم يسمع…") }
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 3_000_000_000)
+                guard self.isRunning else { return }
+                self.log("self test: playing a spoken sentence through the speaker")
+                self.captureSelfTest.play()
+            }
         }
         transcriber.append(frame)
     }

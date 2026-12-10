@@ -13,6 +13,10 @@ final class SampleHandler: RPBroadcastSampleHandler {
     private var app = Channel()
     private var mic = Channel()
     private var dropped = 0
+    private var appPeakMax: Float = 0
+    private var micPeakMax: Float = 0
+    private var sessionStarted = Date()
+    private var reportedSilentApp = false
     private var lastReport = Date()
     private var lastFormat = ""
     private var lastDropReason = ""
@@ -46,12 +50,14 @@ final class SampleHandler: RPBroadcastSampleHandler {
                 }
                 if isApp {
                     if windowPeak > app.peak { app.peak = windowPeak }
+                    if windowPeak > appPeakMax { appPeakMax = windowPeak }
                     if !app.loggedFormat {
                         app.loggedFormat = true
                         sender.sendDiagnostic("app audio format \(audio.description)")
                     }
                 } else {
                     if windowPeak > mic.peak { mic.peak = windowPeak }
+                    if windowPeak > micPeakMax { micPeakMax = windowPeak }
                     if !mic.loggedFormat {
                         mic.loggedFormat = true
                         sender.sendDiagnostic("mic audio format \(audio.description)")
@@ -71,10 +77,14 @@ final class SampleHandler: RPBroadcastSampleHandler {
             }
             if Date().timeIntervalSince(lastReport) >= 15 {
                 lastReport = Date()
-                sender.sendDiagnostic(String(format: "app: %d buffers, %d converted, peak %.3f | mic: %d buffers, %d converted, peak %.3f | dropped %d",
-                                             app.received, app.converted, app.peak, mic.received, mic.converted, mic.peak, dropped))
+                sender.sendDiagnostic(String(format: "app: %d buffers, %d converted, peak %.3f, max %.3f | mic: %d buffers, %d converted, peak %.3f, max %.3f | dropped %d",
+                                             app.received, app.converted, app.peak, appPeakMax, mic.received, mic.converted, mic.peak, micPeakMax, dropped))
                 app.peak = 0
                 mic.peak = 0
+                if !reportedSilentApp, Date().timeIntervalSince(sessionStarted) > 30, appPeakMax == 0, app.received > 0 {
+                    reportedSilentApp = true
+                    sender.sendDiagnostic("app audio has produced no sound this whole session (peak 0.000). A muted video, audio routed to headphones or AirPlay, or DRM-protected playback all look exactly like this.")
+                }
             }
         default:
             break
