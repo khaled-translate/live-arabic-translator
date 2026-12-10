@@ -35,6 +35,8 @@ final class SpeechTranscriber {
 
     /// Set false to fall back to server-based recognition when the on-device one stays silent.
     var preferOnDevice = true
+    /// Set once the session has been handed back to the system for a capture test.
+    private(set) var sessionReleasedForCapture = false
 
     private(set) var languageCode: String
     private var recognizer: SFSpeechRecognizer?
@@ -128,6 +130,7 @@ final class SpeechTranscriber {
         do {
             try session.setCategory(.playback, mode: .default, options: [.mixWithOthers])
             try session.setActive(true)
+            sessionReleasedForCapture = true
             return "session released for capture, now \(session.category.rawValue)"
         } catch {
             return "session could not be released: \(error.localizedDescription)"
@@ -140,6 +143,9 @@ final class SpeechTranscriber {
     /// playback-only session, and a playback session leaves the recogniser producing nothing.
     private func activateAudioSession() -> String {
         let session = AVAudioSession.sharedInstance()
+        if sessionReleasedForCapture {
+            return "session kept at \(session.category.rawValue) for the capture test"
+        }
         let before = session.category.rawValue
         do {
             try session.setCategory(.playAndRecord, mode: .default, options: [.mixWithOthers, .defaultToSpeaker])

@@ -33,6 +33,7 @@ final class SessionViewModel: ObservableObject {
     private var warnedAboutSilence = false
     private var speechFallbackTried = false
     private var sessionReleaseTried = false
+    private var silentWindows = 0
     private var firstPartialLogged = false
 
     init() {
@@ -160,6 +161,7 @@ final class SessionViewModel: ObservableObject {
         warnedAboutSilence = false
         speechFallbackTried = false
         sessionReleaseTried = false
+        silentWindows = 0
         firstPartialLogged = false
         server.start()
         do {
@@ -225,9 +227,9 @@ final class SessionViewModel: ObservableObject {
                 self.statsTick += 1
                 if self.statsTick % 3 == 0 {
                     let stats = self.server.takeStats()
+                    self.noteWindowPeak(stats.peak)
                     self.log("socket: \(stats.frames) frames, \(stats.bytes) bytes, peak \(String(format: "%.3f", stats.peak)), \(stats.connections) conn, session \(self.transcriber.sessionCategory) | speech: \(self.transcriber.appendedFrames) handed, \(self.transcriber.partialCount) partials, task \(self.transcriber.isRunning ? "running" : "stopped")")
                 }
-                self.releaseSessionIfCaptureIsSilent()
                 self.retryWithoutOnDeviceIfSilent()
             }
         }
@@ -236,11 +238,11 @@ final class SessionViewModel: ObservableObject {
     /// Ten seconds of digital silence with frames arriving: give the audio route back to the
     /// system and watch the peak. If it turns real, our own record session was starving the
     /// capture; if it stays zero, the capture was silent before this build too.
-    private func releaseSessionIfCaptureIsSilent() {
-        guard !sessionReleaseTried, framesReceived > 0, Date().timeIntervalSince(startedAt) > 10 else { return }
+    private func noteWindowPeak(_ peak: Float) {
+        if peak < 0.001 { silentWindows += 1 } else { silentWindows = 0 }
+        guard !sessionReleaseTried, framesReceived > 0, silentWindows >= 2,
+              Date().timeIntervalSince(startedAt) > 10 else { return }
         sessionReleaseTried = true
-        let stats = server.takeStats()
-        guard stats.peak < 0.001 else { return }
         let note = transcriber.releaseSessionForCapture()
         log("capture is silent: \(note)")
     }
@@ -251,6 +253,11 @@ final class SessionViewModel: ObservableObject {
     private func retryWithoutOnDeviceIfSilent() {
         guard !speechFallbackTried, transcriber.appendedFrames > 100, transcriber.partialCount == 0,
               Date().timeIntervalSince(startedAt) > 25 else { return }
+        if sessionReleaseTried {
+            speechFallbackTried = true
+            log("speech: not restarting while the session is released for the capture test")
+            return
+        }
         speechFallbackTried = true
         log("speech: \(transcriber.appendedFrames) frames handed over and no partial result; checking the recogniser")
         transcriber.stop()
