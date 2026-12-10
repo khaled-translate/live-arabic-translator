@@ -207,9 +207,7 @@ final class SessionViewModel: ObservableObject {
                 self.statsTick += 1
                 if self.statsTick % 3 == 0 {
                     let stats = self.server.takeStats()
-                    if stats.connections > 0 || stats.bytes > 0 {
-                        self.log("socket: \(stats.frames) frames, \(stats.bytes) bytes in ~4.5s, \(stats.connections) connection(s)")
-                    }
+                    self.log("socket: \(stats.frames) frames, \(stats.bytes) bytes in ~4.5s, \(stats.connections) connection(s)")
                 }
             }
         }
