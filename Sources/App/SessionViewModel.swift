@@ -17,6 +17,7 @@ final class SessionViewModel: ObservableObject {
     @Published var sourceLanguage = SharedConfig.defaultSourceLanguage
     @Published var activeLanguage = SharedConfig.defaultSourceLanguage
     @Published var languageSupport: [LanguageSupport] = []
+    @Published var audioSource: AudioSource = .microphone
 
     let translator = TranslationCoordinator()
     let pip = PiPManager()
@@ -26,6 +27,8 @@ final class SessionViewModel: ObservableObject {
     private let assembler = CaptionAssembler()
     private let autoDetector = LanguageAutoDetector()
     private let captureSelfTest = CaptureSelfTest()
+    private let microphone = MicrophoneCapture()
+    private var broadcastFrames = 0
     private let isUITesting = ProcessInfo.processInfo.arguments.contains("-uiTesting")
     private var subscriptions: Set<AnyCancellable> = []
     private var watchdog: Task<Void, Never>?
@@ -37,9 +40,28 @@ final class SessionViewModel: ObservableObject {
     private var silentWindows = 0
     private var firstPartialLogged = false
 
+    enum AudioSource: String, CaseIterable, Identifiable {
+        case microphone
+        case broadcast
+
+        var id: String { rawValue }
+        var title: String {
+            switch self {
+            case .microphone: return "Microphone"
+            case .broadcast: return "Broadcast (app audio)"
+            }
+        }
+    }
+
     init() {
         server.onFrame = { [weak self] frame in
-            Task { @MainActor in self?.handle(frame: frame) }
+            Task { @MainActor in self?.handle(frame: frame, from: .broadcast) }
+        }
+        microphone.onFrame = { [weak self] frame in
+            Task { @MainActor in self?.handle(frame: frame, from: .microphone) }
+        }
+        microphone.onLog = { [weak self] message in
+            Task { @MainActor in self?.log(message) }
         }
         server.onStatus = { [weak self] message in
             Task { @MainActor in self?.log(message) }
@@ -170,6 +192,10 @@ final class SessionViewModel: ObservableObject {
         do {
             try transcriber.start()
             isRunning = true
+            if audioSource == .microphone {
+                _ = microphone.start()
+            }
+            log("Audio source: \(audioSource == .microphone ? "microphone - the phone hears the video out loud" : "broadcast app audio")")
             onDeviceSpeech = transcriber.usesOnDeviceRecognition
             log("Source language: \(activeLanguage) (\(sourceLanguage == "auto" ? "auto-detect on" : "fixed by you"))")
             log("Listening for broadcast audio in \(activeLanguage)")
@@ -179,7 +205,23 @@ final class SessionViewModel: ObservableObject {
         }
     }
 
+    func setAudioSource(_ source: AudioSource) {
+        guard source != audioSource else { return }
+        audioSource = source
+        broadcastFrames = 0
+        framesReceived = 0
+        lastFrameAt = nil
+        if source == .microphone {
+            _ = microphone.start()
+            log("Audio source switched to the microphone")
+        } else {
+            microphone.stop()
+            log("Audio source switched to broadcast app audio")
+        }
+    }
+
     func stop() {
+        microphone.stop()
         isRunning = false
         watchdog?.cancel()
         watchdog = nil
@@ -326,8 +368,17 @@ final class SessionViewModel: ObservableObject {
         }
     }
 
-    private func handle(frame: AudioFrame) {
+    private func handle(frame: AudioFrame, from source: AudioSource) {
         guard isRunning else { return }
+        guard source == audioSource else {
+            if source == .broadcast {
+                broadcastFrames += 1
+                if broadcastFrames == 1 {
+                    log("Broadcast audio is arriving; the microphone is the active source, so it is ignored")
+                }
+            }
+            return
+        }
         framesReceived += 1
         lastFrameAt = Date()
         if framesReceived == 1 {

@@ -37,6 +37,15 @@ struct ContentView: View {
                     }
                     .accessibilityIdentifier("sourceLanguagePicker")
                     LabeledContent("Listening in", value: model.activeLanguage.uppercased())
+                    Picker("Audio source", selection: Binding(
+                        get: { model.audioSource },
+                        set: { model.setAudioSource($0) }
+                    )) {
+                        ForEach(SessionViewModel.AudioSource.allCases) { source in
+                            Text(source.title).tag(source)
+                        }
+                    }
+                    .accessibilityIdentifier("audioSourcePicker")
                 } header: {
                     Text("Language")
                 } footer: {
