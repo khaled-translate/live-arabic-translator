@@ -1,4 +1,5 @@
 import Foundation
+import Translation
 import Speech
 import SwiftUI
 
