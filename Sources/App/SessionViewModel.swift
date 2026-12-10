@@ -230,17 +230,56 @@ final class SessionViewModel: ObservableObject {
         }
     }
 
-    /// On-device recognition can stay silent on a real device while server-based recognition
-    /// works. If audio is flowing and nothing comes back, try the other one and say so.
+    /// Audio is flowing and the recogniser has said nothing. Before blaming the capture, feed the
+    /// recogniser a clip the phone synthesises itself: that separates "the recogniser is not
+    /// working" from "the captured audio is not speech". Then retry with on-device off.
     private func retryWithoutOnDeviceIfSilent() {
         guard !speechFallbackTried, transcriber.appendedFrames > 100, transcriber.partialCount == 0,
               Date().timeIntervalSince(startedAt) > 25 else { return }
         speechFallbackTried = true
-        log("speech: \(transcriber.appendedFrames) frames handed over and no partial result; retrying with on-device off")
-        transcriber.preferOnDevice = false
-        do { try transcriber.start() } catch {
-            log("speech retry failed: \(error.localizedDescription)")
+        log("speech: \(transcriber.appendedFrames) frames handed over and no partial result; checking the recogniser")
+        transcriber.stop()
+        Task { @MainActor in
+            let check = await self.speechSelfCheck()
+            self.log("speech check: \(check)")
+            guard self.isRunning else { return }
+            self.transcriber.preferOnDevice = false
+            do {
+                try self.transcriber.start()
+                self.log("speech: restarted with on-device off")
+            } catch {
+                self.log("speech retry failed: \(error.localizedDescription)")
+            }
         }
+    }
+
+    /// Feeds the recogniser a spoken sentence the device synthesises, with no microphone involved.
+    private func speechSelfCheck() async -> String {
+        let probe = SpeechTranscriber()
+        var finalText = ""
+        var partialText = ""
+        var errorText = ""
+        probe.onFinal = { finalText = $0 }
+        probe.onPartial = { partialText = $0 }
+        probe.onError = { errorText = $0 }
+        do { try probe.start() } catch {
+            return "could not start (\(error.localizedDescription))"
+        }
+        let clip = await SpeechClipSynthesizer().synthesize(text: "The weather in Munich is cold today.")
+        guard !clip.isEmpty else {
+            probe.stop()
+            return "the device produced no audio"
+        }
+        for frame in clip { probe.append(frame) }
+        probe.finishAudio()
+        let deadline = Date().addingTimeInterval(10)
+        while Date() < deadline, finalText.isEmpty, errorText.isEmpty {
+            try? await Task.sleep(nanoseconds: 200_000_000)
+        }
+        probe.stop()
+        let text = finalText.isEmpty ? partialText : finalText
+        if !text.isEmpty { return "recognized \"\(text)\"" }
+        return errorText.isEmpty ? "nothing recognized" : "error \(errorText)"
     }
 
     private func updateAudioNotice() {
