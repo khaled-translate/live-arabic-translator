@@ -9,10 +9,11 @@ final class CaptionAssemblerTests: XCTestCase {
 
     func testGrowingPartialIsReleasedOnce() {
         let assembler = CaptionAssembler()
+        XCTAssertNil(assembler.ingest(transcript: "this is", isFinal: false))
+        XCTAssertEqual(assembler.ingest(transcript: "this is a test", isFinal: false), "this is a test")
         XCTAssertNil(assembler.ingest(transcript: "this is a test", isFinal: false))
+        XCTAssertNil(assembler.ingest(transcript: "this is a tes", isFinal: false))
         XCTAssertEqual(assembler.ingest(transcript: "this is a test of the", isFinal: false), "this is a test of the")
-        XCTAssertNil(assembler.ingest(transcript: "this is a test of the", isFinal: false))
-        XCTAssertNil(assembler.ingest(transcript: "this is a test of the", isFinal: false))
     }
 
     func testFinalIsAlwaysReleased() {

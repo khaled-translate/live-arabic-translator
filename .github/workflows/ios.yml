@@ -56,6 +56,22 @@ jobs:
             -derivedDataPath build \
             2>&1 | tee test.log | tail -n 80
 
+      - name: Screenshot the app in the simulator
+        if: always()
+        run: |
+          mkdir -p /tmp/ci
+          xcrun simctl boot "$SIM_UDID" 2>/dev/null || true
+          xcrun simctl bootstatus "$SIM_UDID" -b || true
+          APP=$(find build/Build/Products/Debug-iphonesimulator -maxdepth 1 -name "LiveArabicTranslator.app" | head -1)
+          if [ -n "$APP" ]; then
+            xcrun simctl install "$SIM_UDID" "$APP"
+            xcrun simctl launch "$SIM_UDID" com.khaledtranslate.livearabictranslator -uiTesting || true
+            sleep 8
+            xcrun simctl io "$SIM_UDID" screenshot /tmp/ci/screenshot.png || true
+          else
+            echo "app bundle not found" > /tmp/ci/screenshot-missing.txt
+          fi
+
       - name: Publish logs to ci-log branch
         if: always()
         run: |

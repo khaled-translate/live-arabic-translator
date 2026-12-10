@@ -8,6 +8,9 @@ final class LaunchUITests: XCTestCase {
 
         XCTAssertTrue(app.staticTexts["Live Arabic"].waitForExistence(timeout: 30))
         XCTAssertTrue(app.staticTexts["Start system capture"].exists)
-        XCTAssertTrue(app.staticTexts["Floating captions"].exists)
+
+        app.swipeUp()
+        XCTAssertTrue(app.staticTexts["Floating captions"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["On this iPhone"].exists)
     }
 }

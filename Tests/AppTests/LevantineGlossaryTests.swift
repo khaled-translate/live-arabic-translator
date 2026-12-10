@@ -6,6 +6,11 @@ final class LevantineGlossaryTests: XCTestCase {
         XCTAssertEqual(LevantineGlossary.apply(to: "لماذا تفعل هذا"), "ليش تفعل هذا")
         XCTAssertEqual(LevantineGlossary.apply(to: "لا أعرف"), "ما بعرف")
         XCTAssertEqual(LevantineGlossary.apply(to: "جيد جداً"), "منيح كتير")
+        XCTAssertEqual(LevantineGlossary.apply(to: "الآن"), "هلق")
+    }
+
+    func testTwoWordPhraseWinsOverSingleWord() {
+        XCTAssertEqual(LevantineGlossary.apply(to: "ماذا تفعل اليوم"), "شو بتعمل اليوم")
     }
 
     func testCollapsesWhitespace() {
