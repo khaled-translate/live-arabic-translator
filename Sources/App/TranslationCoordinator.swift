@@ -16,6 +16,9 @@ final class TranslationCoordinator: ObservableObject {
     @Published private(set) var availabilityText = "Arabic translation status not checked yet"
     @Published private(set) var pendingCount = 0
 
+    /// When false (the CI self test), a missing model is reported instead of downloaded.
+    var allowModelDownload = true
+
     private var queue: [PendingTranslation] = []
     private var prepared = false
 
@@ -37,12 +40,21 @@ final class TranslationCoordinator: ObservableObject {
     /// Driven by the SwiftUI `.translationTask` modifier on the root view.
     func run(session: TranslationSession) async {
         if !prepared {
-            do {
-                try await session.prepareTranslation()
-                prepared = true
-                availabilityText = "Arabic translation models ready"
-            } catch {
-                availabilityText = "Arabic translation models unavailable: \(error.localizedDescription)"
+            prepared = true
+            if !allowModelDownload {
+                let status = await LanguageAvailability().status(from: sourceLanguage, to: targetLanguage)
+                guard status == .installed else {
+                    availabilityText = "Arabic models not installed here (status: \(status))"
+                    failAllPending("models not installed on this device")
+                    return
+                }
+            } else {
+                do {
+                    try await session.prepareTranslation()
+                    availabilityText = "Arabic translation models ready"
+                } catch {
+                    availabilityText = "Arabic translation models unavailable: \(error.localizedDescription)"
+                }
             }
         }
 
@@ -56,6 +68,14 @@ final class TranslationCoordinator: ObservableObject {
                 pending.failure(error.localizedDescription)
             }
         }
+    }
+
+    private func failAllPending(_ reason: String) {
+        while !queue.isEmpty {
+            let pending = queue.removeFirst()
+            pending.failure(reason)
+        }
+        pendingCount = 0
     }
 
     func refreshAvailability() async {

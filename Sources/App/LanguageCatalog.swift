@@ -59,15 +59,37 @@ public enum LanguageCatalog {
         LanguageOption(code: "vi", name: "Vietnamese")
     ]
 
-    public static func support(for option: LanguageOption) async -> LanguageSupport {
+    /// Apple documents that callers should use the exact language values this returns, not
+    /// hand made identifiers, or pair checks report unsupported for pairs that actually work.
+    public static func appleSupportedLanguages() async -> [Locale.Language] {
+        await LanguageAvailability().supportedLanguages
+    }
+
+    public static func arabicLanguage(in supported: [Locale.Language]) -> Locale.Language? {
+        supported.first { $0.languageCode?.identifier == target }
+    }
+
+    public static func match(code: String, in supported: [Locale.Language]) -> Locale.Language? {
+        supported.first { $0.languageCode?.identifier == code }
+    }
+
+    public static func support(for option: LanguageOption, appleLanguages: [Locale.Language]) async -> LanguageSupport {
         let locale = Locale(identifier: option.code)
         let recognizer = SFSpeechRecognizer(locale: locale)
         let speechAvailable = SFSpeechRecognizer.supportedLocales().contains { candidate in
             candidate.identifier == locale.identifier || candidate.identifier.hasPrefix(option.code + "-")
         } && recognizer != nil
 
-        let status = await LanguageAvailability().status(from: Locale.Language(identifier: option.code),
-                                                         to: Locale.Language(identifier: target))
+        let availability = LanguageAvailability()
+        guard let arabic = arabicLanguage(in: appleLanguages),
+              let sourceLanguage = match(code: option.code, in: appleLanguages) else {
+            return LanguageSupport(option: option,
+                                   speechAvailable: speechAvailable,
+                                   onDeviceSpeech: recognizer?.supportsOnDeviceRecognition ?? false,
+                                   translation: .unsupported)
+        }
+
+        let status = await availability.status(from: sourceLanguage, to: arabic)
         let translation: LanguageSupport.TranslationState
         switch status {
         case .installed: translation = .installed
@@ -83,9 +105,10 @@ public enum LanguageCatalog {
     }
 
     public static func allSupport() async -> [LanguageSupport] {
+        let appleLanguages = await appleSupportedLanguages()
         var result: [LanguageSupport] = []
         for option in candidates {
-            result.append(await support(for: option))
+            result.append(await support(for: option, appleLanguages: appleLanguages))
         }
         return result
     }

@@ -20,6 +20,7 @@ final class PipelineSelfTest: ObservableObject {
     private let clipText = "The weather in Munich is cold today and it will rain tonight."
 
     func run() async {
+        translator.allowModelDownload = false
         log("pipeline self test start")
         await runPipeline()
         await reportLanguages()
@@ -104,6 +105,9 @@ final class PipelineSelfTest: ObservableObject {
     }
 
     private func reportLanguages() async {
+        let appleLanguages = await LanguageCatalog.appleSupportedLanguages()
+        let codes = appleLanguages.map { $0.minimalIdentifier }.sorted()
+        log("apple translation languages (\(codes.count)): \(codes.joined(separator: ","))")
         let support = await LanguageCatalog.allSupport()
         for item in support {
             log("lang \(item.option.code): speech=\(item.speechAvailable ? "yes" : "no") onDevice=\(item.onDeviceSpeech ? "yes" : "no") toArabic=\(item.translation.rawValue)")
