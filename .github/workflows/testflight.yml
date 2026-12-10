@@ -17,37 +17,35 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Restore the App Store Connect key
+      - name: Build, sign and upload
         env:
           ASC_KEY_B64: ${{ secrets.ASC_KEY_B64 }}
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          BUILD_INPUT: ${{ github.event.inputs.build_number }}
         run: |
+          exec > >(tee /tmp/tf.log) 2>&1
+          set -x
           set -euo pipefail
+          echo "secret lengths: b64=${#ASC_KEY_B64} keyid=${#ASC_KEY_ID} issuer=${#ASC_ISSUER_ID}"
+          if [ "${#ASC_KEY_B64}" -lt 100 ]; then echo "::error::ASC_KEY_B64 secret is empty or too short"; exit 1; fi
+
           KEY_DIR="$HOME/.appstoreconnect/private_keys"
           mkdir -p "$KEY_DIR"
-          python3 -c "import base64,os; open(os.path.expanduser('~/.appstoreconnect/private_keys/AuthKey_'+os.environ['ASC_KEY_ID']+'.p8'),'wb').write(base64.b64decode(os.environ['ASC_KEY_B64']))"
           KEY="$KEY_DIR/AuthKey_${ASC_KEY_ID}.p8"
+          KEY_PATH="$KEY" python3 -c "import base64,os; open(os.environ['KEY_PATH'],'wb').write(base64.b64decode(os.environ['ASC_KEY_B64']))"
           chmod 600 "$KEY"
           echo "restored key bytes: $(wc -c < "$KEY")"
           head -1 "$KEY" | grep -q "BEGIN PRIVATE KEY" || { echo "::error::restored key is not a PEM private key"; exit 1; }
 
-      - name: Install XcodeGen
-        run: brew install xcodegen
+          brew install xcodegen
+          xcodegen generate
 
-      - name: Generate project
-        run: xcodegen generate
-
-      - name: Archive
-        env:
-          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
-        run: |
-          set -euo pipefail
-          KEY="$HOME/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8"
-          BUILD="${{ github.event.inputs.build_number }}"
+          BUILD="$BUILD_INPUT"
           if [ -z "$BUILD" ]; then BUILD=$(( $(date +%s) / 60 )); fi
           echo "BUILD_NUMBER=$BUILD" >> "$GITHUB_ENV"
           echo "archiving build $BUILD"
+
           xcodebuild archive \
             -project LiveArabicTranslator.xcodeproj \
             -scheme LiveArabicTranslator \
@@ -63,13 +61,6 @@ jobs:
             CURRENT_PROJECT_VERSION="$BUILD" \
             MARKETING_VERSION=0.1.0
 
-      - name: Export the IPA
-        env:
-          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
-        run: |
-          set -euo pipefail
-          KEY="$HOME/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8"
           xcodebuild -exportArchive \
             -archivePath "$RUNNER_TEMP/App.xcarchive" \
             -exportOptionsPlist ci/ExportOptions.plist \
@@ -80,13 +71,24 @@ jobs:
             -authenticationKeyIssuerID "$ASC_ISSUER_ID"
           ls -l "$RUNNER_TEMP/export"
 
-      - name: Upload to TestFlight
-        env:
-          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
-        run: |
-          set -euo pipefail
           IPA=$(find "$RUNNER_TEMP/export" -maxdepth 1 -name "*.ipa" | head -1)
           echo "uploading $IPA"
           xcrun altool --upload-app --type ios -f "$IPA" \
             --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID" --verbose
+
+      - name: Publish the log to the ci-log branch
+        if: always()
+        continue-on-error: true
+        run: |
+          set -x
+          git config user.name "ci-bot"
+          git config user.email "ci-bot@users.noreply.github.com"
+          mkdir -p /tmp/tfpub
+          cp /tmp/tf.log /tmp/tfpub/testflight.log 2>/dev/null || echo "no log" > /tmp/tfpub/testflight.log
+          git checkout --orphan tf-log-tmp || true
+          git rm -rf . > /dev/null 2>&1 || true
+          mkdir -p ci
+          cp /tmp/tfpub/* ci/
+          git add -A ci
+          git commit -m "TestFlight log $(date -u +%Y-%m-%dT%H:%M:%SZ)" || true
+          git push -f origin tf-log-tmp:ci-log
