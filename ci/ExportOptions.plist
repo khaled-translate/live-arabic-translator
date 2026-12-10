@@ -5,7 +5,7 @@
 	<key>method</key>
 	<string>app-store-connect</string>
 	<key>signingStyle</key>
-	<string>automatic</string>
+	<string>manual</string>
 	<key>teamID</key>
 	<string>58WV3266ZW</string>
 	<key>uploadSymbols</key>
@@ -14,5 +14,12 @@
 	<true/>
 	<key>manageAppVersionAndBuildNumber</key>
 	<false/>
+	<key>provisioningProfiles</key>
+	<dict>
+		<key>com.khaledtranslate.livearabictranslator</key>
+		<string>CI App Store com.khaledtranslate.livearabictranslator</string>
+		<key>com.khaledtranslate.livearabictranslator.broadcast</key>
+		<string>CI App Store com.khaledtranslate.livearabictranslator.broadcast</string>
+	</dict>
 </dict>
 </plist>
