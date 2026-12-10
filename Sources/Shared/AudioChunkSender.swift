@@ -7,28 +7,57 @@ final class AudioChunkSender {
     private let host: String
     private let port: UInt16
     private var connection: NWConnection?
+    private var wantsConnection = false
+    private var retryDelay: TimeInterval = 0.25
 
     init(host: String = "127.0.0.1", port: UInt16 = SharedConfig.audioPort) {
         self.host = host
         self.port = port
     }
 
+    /// Keeps trying for as long as the broadcast runs: the containing app can be suspended when the
+    /// broadcast starts, so the first attempt often fails and has to be repeated until it answers.
     func start() {
-        guard connection == nil else { return }
+        queue.async {
+            self.wantsConnection = true
+            self.connectIfNeeded()
+        }
+    }
+
+    private func connectIfNeeded() {
+        guard wantsConnection, connection == nil else { return }
         guard let nwPort = NWEndpoint.Port(rawValue: port) else { return }
         let connection = NWConnection(host: NWEndpoint.Host(host), port: nwPort, using: .tcp)
-        connection.stateUpdateHandler = { state in
-            if case .failed = state {
+        connection.stateUpdateHandler = { [weak self] state in
+            guard let self else { return }
+            switch state {
+            case .ready:
+                self.retryDelay = 0.25
+            case .failed, .cancelled:
                 connection.cancel()
+                if self.connection === connection { self.connection = nil }
+                self.scheduleRetry()
+            default:
+                break
             }
         }
-        connection.start(queue: queue)
         self.connection = connection
+        connection.start(queue: queue)
+    }
+
+    private func scheduleRetry() {
+        guard wantsConnection else { return }
+        let delay = retryDelay
+        retryDelay = min(retryDelay * 2, 2.0)
+        queue.asyncAfter(deadline: .now() + delay) { self.connectIfNeeded() }
     }
 
     func stop() {
-        connection?.cancel()
-        connection = nil
+        queue.async {
+            self.wantsConnection = false
+            self.connection?.cancel()
+            self.connection = nil
+        }
     }
 
     var isReady: Bool { connection?.state == .ready }

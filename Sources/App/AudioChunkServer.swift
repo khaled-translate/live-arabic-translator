@@ -10,9 +10,11 @@ final class AudioChunkServer {
     private var listener: NWListener?
     private var connections: [ObjectIdentifier: NWConnection] = [:]
     private var decoders: [ObjectIdentifier: AudioFrameDecoder] = [:]
+    private var wantsListening = false
 
     func start(port: UInt16 = SharedConfig.audioPort) {
-        stop()
+        wantsListening = true
+        stopListener()
         guard let nwPort = NWEndpoint.Port(rawValue: port) else {
             onStatus?("Invalid audio port \(port)")
             return
@@ -30,6 +32,11 @@ final class AudioChunkServer {
                     self?.onStatus?("Listening for capture on port \(port)")
                 case .failed(let error):
                     self?.onStatus?("Audio listener failed: \(error.localizedDescription)")
+                    // The port can be torn down while the app is suspended; reopen it so the
+                    // broadcast extension can reconnect.
+                    if self?.wantsListening == true {
+                        self?.queue.asyncAfter(deadline: .now() + 2) { self?.start(port: port) }
+                    }
                 default:
                     break
                 }
@@ -42,6 +49,11 @@ final class AudioChunkServer {
     }
 
     func stop() {
+        wantsListening = false
+        stopListener()
+    }
+
+    private func stopListener() {
         listener?.cancel()
         listener = nil
         for connection in connections.values { connection.cancel() }

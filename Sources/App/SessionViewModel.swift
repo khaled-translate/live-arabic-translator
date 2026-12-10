@@ -2,6 +2,7 @@ import AVFoundation
 import Combine
 import Foundation
 import SwiftUI
+import UIKit
 
 @MainActor
 final class SessionViewModel: ObservableObject {
@@ -51,6 +52,15 @@ final class SessionViewModel: ObservableObject {
         translator.objectWillChange.sink { [weak self] _ in
             Task { @MainActor in self?.objectWillChange.send() }
         }.store(in: &subscriptions)
+        NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)
+            .sink { [weak self] _ in
+                Task { @MainActor in
+                    guard let self, self.isRunning else { return }
+                    self.server.start()
+                    self.log("App active again, capture port reopened")
+                }
+            }
+            .store(in: &subscriptions)
     }
 
     var usableLanguages: [LanguageOption] {
