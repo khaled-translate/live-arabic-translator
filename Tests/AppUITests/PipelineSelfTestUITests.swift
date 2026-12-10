@@ -35,5 +35,20 @@ final class PipelineSelfTestUITests: XCTestCase {
         XCTAssertTrue(lines.contains { $0.hasPrefix("clip:") }, "no audio clip was produced")
         XCTAssertTrue(lines.contains { $0.hasPrefix("transcript:") }, "no transcript was reported")
         XCTAssertTrue(lines.contains { $0.hasPrefix("lang en:") }, "no language support table")
+
+        // The socket itself: the stub client speaks the broadcast extension's protocol.
+        XCTAssertTrue(lines.contains { $0.hasPrefix("server: Capture extension connected") },
+                      "the stub client never connected to the capture port")
+
+        // The audio really reached the recognizer: the words come back, not just some text.
+        if let transcript = lines.first(where: { $0.hasPrefix("transcript:") })?.lowercased() {
+            XCTAssertTrue(transcript.contains("munich") || transcript.contains("weather"),
+                          "the transcript did not contain the spoken words: \(transcript)")
+        }
+
+        // The last link either produces Arabic or says why it cannot. On the simulator the
+        // translation models are not installed, so this asserts the step ran and explained itself.
+        XCTAssertTrue(lines.contains { $0.hasPrefix("arabic:") || $0.hasPrefix("translation unavailable:") },
+                      "the translation step neither produced Arabic nor reported a reason")
     }
 }
