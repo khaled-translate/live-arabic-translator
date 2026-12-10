@@ -46,6 +46,13 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             2>&1 | tee build.log | tail -n 80
 
+      - name: Prepare simulator
+        run: |
+          xcrun simctl boot "$SIM_UDID" 2>/dev/null || true
+          xcrun simctl bootstatus "$SIM_UDID" -b || true
+          xcrun simctl privacy "$SIM_UDID" grant speech-recognition com.khaledtranslate.livearabictranslator 2>/dev/null || true
+          xcrun simctl privacy "$SIM_UDID" grant microphone com.khaledtranslate.livearabictranslator 2>/dev/null || true
+
       - name: Run unit and UI tests
         run: |
           set -o pipefail

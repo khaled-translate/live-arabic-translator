@@ -31,6 +31,8 @@ final class AudioChunkSender {
         connection = nil
     }
 
+    var isReady: Bool { connection?.state == .ready }
+
     func send(_ frame: AudioFrame) {
         guard let connection, connection.state == .ready else { return }
         connection.send(content: frame.encoded(), completion: .contentProcessed { _ in })

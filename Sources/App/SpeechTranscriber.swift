@@ -22,12 +22,14 @@ final class SpeechTranscriber {
     var onFinal: ((String) -> Void)?
     var onError: ((String) -> Void)?
 
-    private let recognizer: SFSpeechRecognizer?
+    private(set) var languageCode: String
+    private var recognizer: SFSpeechRecognizer?
     private var request: SFSpeechAudioBufferRecognitionRequest?
     private var task: SFSpeechRecognitionTask?
     private(set) var usesOnDeviceRecognition = false
 
     init(localeIdentifier: String = SharedConfig.defaultSourceLanguage) {
+        languageCode = localeIdentifier
         recognizer = SFSpeechRecognizer(locale: Locale(identifier: localeIdentifier))
     }
 
@@ -40,6 +42,15 @@ final class SpeechTranscriber {
                 continuation.resume(returning: status)
             }
         }
+    }
+
+    /// Restarts recognition in another language, keeping the same callbacks.
+    func switchLanguage(to code: String) throws {
+        guard code != languageCode else { return }
+        languageCode = code
+        recognizer = SFSpeechRecognizer(locale: Locale(identifier: code))
+        guard let recognizer, recognizer.isAvailable else { throw TranscriptionError.recognizerUnavailable }
+        try start()
     }
 
     func start() throws {
@@ -87,6 +98,11 @@ final class SpeechTranscriber {
             channel.update(from: base, count: frame.samples.count)
         }
         request.append(buffer)
+    }
+
+    /// Ends the audio stream but keeps the task alive so the final result still arrives.
+    func finishAudio() {
+        request?.endAudio()
     }
 
     func stop() {

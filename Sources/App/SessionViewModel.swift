@@ -13,6 +13,9 @@ final class SessionViewModel: ObservableObject {
     @Published var onDeviceSpeech = false
     @Published var pipActive = false
     @Published var pipError: String?
+    @Published var sourceLanguage = "auto"
+    @Published var activeLanguage = SharedConfig.defaultSourceLanguage
+    @Published var languageSupport: [LanguageSupport] = []
 
     let translator = TranslationCoordinator()
     let pip = PiPManager()
@@ -20,6 +23,7 @@ final class SessionViewModel: ObservableObject {
     private let server = AudioChunkServer()
     private let transcriber = SpeechTranscriber()
     private let assembler = CaptionAssembler()
+    private let autoDetector = LanguageAutoDetector()
     private let isUITesting = ProcessInfo.processInfo.arguments.contains("-uiTesting")
 
     init() {
@@ -40,6 +44,10 @@ final class SessionViewModel: ObservableObject {
         }
     }
 
+    var usableLanguages: [LanguageOption] {
+        languageSupport.filter(\.isUsable).map(\.option)
+    }
+
     func prepare() async {
         if isUITesting {
             statusLines = ["UI testing mode: capture and permissions are skipped"]
@@ -48,21 +56,39 @@ final class SessionViewModel: ObservableObject {
 
         let speechStatus = await SpeechTranscriber.requestAuthorization()
         switch speechStatus {
-        case .authorized:
-            speechAuthorization = "Authorized"
-        case .denied:
-            speechAuthorization = "Denied - enable it in Settings"
-        case .restricted:
-            speechAuthorization = "Restricted on this device"
-        case .notDetermined:
-            speechAuthorization = "Not determined"
-        @unknown default:
-            speechAuthorization = "Unknown"
+        case .authorized: speechAuthorization = "Authorized"
+        case .denied: speechAuthorization = "Denied - enable it in Settings"
+        case .restricted: speechAuthorization = "Restricted on this device"
+        case .notDetermined: speechAuthorization = "Not determined"
+        @unknown default: speechAuthorization = "Unknown"
         }
 
         onDeviceSpeech = transcriber.supportsOnDeviceRecognition
+        languageSupport = await LanguageCatalog.allSupport()
         await translator.refreshAvailability()
         start()
+    }
+
+    func setSourceLanguage(_ code: String) {
+        sourceLanguage = code
+        autoDetector.reset()
+        guard code != "auto" else { return }
+        apply(language: code)
+    }
+
+    private func apply(language code: String) {
+        guard code != activeLanguage else { return }
+        guard isRunning else {
+            activeLanguage = code
+            return
+        }
+        do {
+            try transcriber.switchLanguage(to: code)
+            activeLanguage = code
+            log("Source language: \(code)")
+        } catch {
+            log("Could not switch to \(code): \(error.localizedDescription)")
+        }
     }
 
     func start() {
@@ -72,7 +98,7 @@ final class SessionViewModel: ObservableObject {
             try transcriber.start()
             isRunning = true
             onDeviceSpeech = transcriber.usesOnDeviceRecognition
-            log("Listening for broadcast audio")
+            log("Listening for broadcast audio in \(activeLanguage)")
         } catch {
             log("Could not start transcription: \(error.localizedDescription)")
         }
@@ -105,6 +131,12 @@ final class SessionViewModel: ObservableObject {
 
     private func handleTranscript(_ text: String, isFinal: Bool) {
         guard isRunning else { return }
+
+        if sourceLanguage == "auto",
+           let detected = autoDetector.observe(text: text, currentLanguage: activeLanguage) {
+            apply(language: detected)
+        }
+
         guard let toTranslate = assembler.ingest(transcript: text, isFinal: isFinal) else { return }
 
         let caption = Caption(source: toTranslate, arabic: "", isFinal: isFinal)

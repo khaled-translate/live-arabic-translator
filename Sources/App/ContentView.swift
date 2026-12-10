@@ -25,6 +25,24 @@ struct ContentView: View {
                     Text("Capture")
                 }
 
+                Section {
+                    Picker("Source language", selection: Binding(
+                        get: { model.sourceLanguage },
+                        set: { model.setSourceLanguage($0) }
+                    )) {
+                        Text("Auto detect").tag("auto")
+                        ForEach(model.usableLanguages) { option in
+                            Text(option.name).tag(option.code)
+                        }
+                    }
+                    .accessibilityIdentifier("sourceLanguagePicker")
+                    LabeledContent("Listening in", value: model.activeLanguage.uppercased())
+                } header: {
+                    Text("Language")
+                } footer: {
+                    Text("Arabic is always the caption language. The list holds the languages this iPhone can both hear and translate on device.")
+                }
+
                 DeviceStatusSection(translator: model.translator,
                                     speechAuthorization: model.speechAuthorization,
                                     onDeviceSpeech: model.onDeviceSpeech)

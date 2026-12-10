@@ -2,9 +2,15 @@ import SwiftUI
 
 @main
 struct LiveArabicTranslatorApp: App {
+    private let isSelfTest = ProcessInfo.processInfo.arguments.contains("-pipelineSelfTest")
+
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            if isSelfTest {
+                SelfTestView()
+            } else {
+                ContentView()
+            }
         }
     }
 }
