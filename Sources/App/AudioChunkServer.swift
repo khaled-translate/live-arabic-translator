@@ -18,6 +18,17 @@ final class AudioChunkServer {
     private var port: UInt16 = SharedConfig.audioPort
     private var retryTask: DispatchWorkItem?
     private var retries = 0
+    private let statsLock = NSLock()
+    private var bytes = 0
+    private var frameCount = 0
+
+    /// Bytes and frames received since the last call, so a silent socket shows as zero.
+    func takeStats() -> (bytes: Int, frames: Int, connections: Int) {
+        statsLock.lock(); defer { statsLock.unlock() }
+        let result = (bytes, frameCount, connections.count)
+        bytes = 0; frameCount = 0
+        return result
+    }
 
     func start(port: UInt16 = SharedConfig.audioPort) {
         queue.async {
@@ -138,7 +149,10 @@ final class AudioChunkServer {
             if let data, !data.isEmpty {
                 var decoder = self.decoders[key] ?? AudioFrameDecoder()
                 let frames = decoder.append(data)
+                let notes = decoder.takeDiagnostics()
                 self.decoders[key] = decoder
+                self.statsLock.lock(); self.bytes += data.count; self.frameCount += frames.count; self.statsLock.unlock()
+                for note in notes { self.onStatus?("Extension: \(note)") }
                 for frame in frames { self.onFrame?(frame) }
             }
             if isComplete || error != nil {

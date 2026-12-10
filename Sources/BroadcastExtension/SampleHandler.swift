@@ -4,10 +4,17 @@ import ReplayKit
 /// Receives the system broadcast audio, including audio played by other apps.
 final class SampleHandler: RPBroadcastSampleHandler {
     private let sender = AudioChunkSender()
-    private var unsupportedBuffers = 0
+    private var received = 0
+    private var converted = 0
+    private var dropped = 0
+    private var lastReport = Date()
+    private var lastFormat = ""
+    private var lastDropReason = ""
+    private var sentAny = 0
 
     override func broadcastStarted(withSetupInfo setupInfo: [String: NSObject]?) {
         sender.start()
+        sender.sendDiagnostic("broadcast started")
     }
 
     override func broadcastPaused() {}
@@ -15,17 +22,34 @@ final class SampleHandler: RPBroadcastSampleHandler {
     override func broadcastResumed() {}
 
     override func broadcastFinished() {
+        sender.sendDiagnostic("broadcast finished")
         sender.stop()
     }
 
     override func processSampleBuffer(_ sampleBuffer: CMSampleBuffer, with sampleBufferType: RPSampleBufferType) {
         switch sampleBufferType {
         case .audioApp, .audioMic:
-            guard let audio = PCMExtractor.monoFloatSamples(from: sampleBuffer) else {
-                unsupportedBuffers += 1
-                return
+            received += 1
+            switch PCMExtractor.convert(sampleBuffer) {
+            case .success(let audio):
+                converted += 1
+                if audio.description != lastFormat {
+                    lastFormat = audio.description
+                    sender.sendDiagnostic("format \(audio.description)")
+                }
+                sender.send(AudioFrame(sampleRate: audio.sampleRate, samples: audio.samples))
+            case .failure(let failure):
+                dropped += 1
+                let reason = failure.description
+                if reason != lastDropReason {
+                    lastDropReason = reason
+                    sender.sendDiagnostic("dropped buffer: \(reason)")
+                }
             }
-            sender.send(AudioFrame(sampleRate: audio.sampleRate, samples: audio.samples))
+            if Date().timeIntervalSince(lastReport) >= 5 {
+                lastReport = Date()
+                sender.sendDiagnostic("buffers received \(received), converted \(converted), dropped \(dropped)")
+            }
         default:
             break
         }

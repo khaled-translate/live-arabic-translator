@@ -27,6 +27,7 @@ final class SpeechTranscriber {
     private var request: SFSpeechAudioBufferRecognitionRequest?
     private var task: SFSpeechRecognitionTask?
     private(set) var usesOnDeviceRecognition = false
+    private var generation = 0
 
     init(localeIdentifier: String = SharedConfig.defaultSourceLanguage) {
         languageCode = localeIdentifier
@@ -81,9 +82,11 @@ final class SpeechTranscriber {
             request.requiresOnDeviceRecognition = true
         }
         self.request = request
+        generation += 1
+        let mine = generation
 
         task = recognizer.recognitionTask(with: request) { [weak self] result, error in
-            guard let self else { return }
+            guard let self, self.generation == mine else { return }
             if let result {
                 let text = result.bestTranscription.formattedString
                 if result.isFinal {
@@ -93,7 +96,8 @@ final class SpeechTranscriber {
                 }
             }
             if let error {
-                self.onError?(error.localizedDescription)
+                let e = error as NSError
+                self.onError?("\(e.localizedDescription) [\(e.domain) \(e.code)]")
             }
         }
     }
@@ -122,6 +126,7 @@ final class SpeechTranscriber {
     }
 
     func stop() {
+        generation += 1
         request?.endAudio()
         task?.cancel()
         request = nil

@@ -29,8 +29,26 @@ public struct AudioFrame: Equatable {
 /// Reassembles frames from a byte stream that may arrive in arbitrary pieces.
 public struct AudioFrameDecoder {
     private var buffer = Data()
+    private var pendingDiagnostics: [String] = []
 
     public init() {}
+
+    /// Text notes sent by the extension since the last call.
+    public mutating func takeDiagnostics() -> [String] {
+        let notes = pendingDiagnostics
+        pendingDiagnostics = []
+        return notes
+    }
+
+    public static func encodeDiagnostic(_ text: String) -> Data {
+        let bytes = Array(text.utf8.prefix(1000))
+        var data = Data()
+        appendUInt32(SharedConfig.diagnosticMagic, to: &data)
+        appendUInt32(UInt32(bytes.count), to: &data)
+        appendUInt64(0, to: &data)
+        data.append(contentsOf: bytes)
+        return data
+    }
 
     public mutating func append(_ data: Data) -> [AudioFrame] {
         buffer.append(data)
@@ -38,6 +56,16 @@ public struct AudioFrameDecoder {
 
         while buffer.count >= AudioFrame.headerSize {
             let magic = readUInt32(buffer, at: 0)
+            if magic == SharedConfig.diagnosticMagic {
+                let length = Int(readUInt32(buffer, at: 4))
+                guard length <= 1000 else { buffer.removeAll(); break }
+                let total = AudioFrame.headerSize + length
+                guard buffer.count >= total else { break }
+                let start = buffer.startIndex + AudioFrame.headerSize
+                pendingDiagnostics.append(String(decoding: buffer.subdata(in: start..<(start + length)), as: UTF8.self))
+                buffer.removeFirst(total)
+                continue
+            }
             guard magic == SharedConfig.frameMagic else {
                 buffer.removeAll()
                 break
@@ -63,12 +91,12 @@ public struct AudioFrameDecoder {
     }
 }
 
-private func appendUInt32(_ value: UInt32, to data: inout Data) {
+func appendUInt32(_ value: UInt32, to data: inout Data) {
     var little = value.littleEndian
     withUnsafeBytes(of: &little) { data.append(contentsOf: $0) }
 }
 
-private func appendUInt64(_ value: UInt64, to data: inout Data) {
+func appendUInt64(_ value: UInt64, to data: inout Data) {
     var little = value.littleEndian
     withUnsafeBytes(of: &little) { data.append(contentsOf: $0) }
 }

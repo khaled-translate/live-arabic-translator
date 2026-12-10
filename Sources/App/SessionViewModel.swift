@@ -14,7 +14,7 @@ final class SessionViewModel: ObservableObject {
     @Published var onDeviceSpeech = false
     @Published var pipActive = false
     @Published var pipError: String?
-    @Published var sourceLanguage = "auto"
+    @Published var sourceLanguage = SharedConfig.defaultSourceLanguage
     @Published var activeLanguage = SharedConfig.defaultSourceLanguage
     @Published var languageSupport: [LanguageSupport] = []
 
@@ -39,14 +39,23 @@ final class SessionViewModel: ObservableObject {
         server.onStatus = { [weak self] message in
             Task { @MainActor in self?.log(message) }
         }
+        autoDetector.minimumCharacters = 30
+        autoDetector.minimumConfidence = 0.85
+        autoDetector.confirmationsNeeded = 3
         transcriber.onPartial = { [weak self] text in
             Task { @MainActor in self?.handleTranscript(text, isFinal: false) }
         }
         transcriber.onFinal = { [weak self] text in
-            Task { @MainActor in self?.handleTranscript(text, isFinal: true) }
+            Task { @MainActor in
+                self?.handleTranscript(text, isFinal: true)
+                self?.restartRecognition(reason: nil)
+            }
         }
         transcriber.onError = { [weak self] message in
-            Task { @MainActor in self?.log("Speech: \(message)") }
+            Task { @MainActor in
+                self?.log("Speech error: \(message)")
+                self?.restartRecognition(reason: message)
+            }
         }
         translator.onStatus = { [weak self] message in
             Task { @MainActor in self?.log(message) }
@@ -141,6 +150,7 @@ final class SessionViewModel: ObservableObject {
             try transcriber.start()
             isRunning = true
             onDeviceSpeech = transcriber.usesOnDeviceRecognition
+            log("Source language: \(activeLanguage) (\(sourceLanguage == "auto" ? "auto-detect on" : "fixed by you"))")
             log("Listening for broadcast audio in \(activeLanguage)")
             startWatchdog()
         } catch {
@@ -173,6 +183,20 @@ final class SessionViewModel: ObservableObject {
     }
 
     /// Tells him what the floating window is waiting for instead of sitting there with a placeholder.
+    /// A recognition task ends after each final result or error; start a new one so audio is not ignored.
+    private func restartRecognition(reason: String?) {
+        guard isRunning else { return }
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 400_000_000)
+            guard self.isRunning else { return }
+            do { try self.transcriber.start() } catch {
+                self.log("Could not restart speech recognition: \(error.localizedDescription)")
+            }
+        }
+    }
+
+    private var statsTick = 0
+
     private func startWatchdog() {
         watchdog?.cancel()
         watchdog = Task { [weak self] in
@@ -180,6 +204,13 @@ final class SessionViewModel: ObservableObject {
                 try? await Task.sleep(nanoseconds: 1_500_000_000)
                 guard let self, self.isRunning else { return }
                 self.updateAudioNotice()
+                self.statsTick += 1
+                if self.statsTick % 3 == 0 {
+                    let stats = self.server.takeStats()
+                    if stats.connections > 0 || stats.bytes > 0 {
+                        self.log("socket: \(stats.frames) frames, \(stats.bytes) bytes in ~4.5s, \(stats.connections) connection(s)")
+                    }
+                }
             }
         }
     }
@@ -219,6 +250,7 @@ final class SessionViewModel: ObservableObject {
 
         if sourceLanguage == "auto",
            let detected = autoDetector.observe(text: text, currentLanguage: activeLanguage) {
+            log("Language auto-detect wants to switch \(activeLanguage) -> \(detected) based on: \(text.prefix(60))")
             apply(language: detected)
         }
 

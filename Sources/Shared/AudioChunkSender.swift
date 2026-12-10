@@ -69,6 +69,12 @@ final class AudioChunkSender {
 
     var isReady: Bool { connection?.state == .ready }
 
+    /// A short text note for the app's activity log. Dropped silently if not connected.
+    func sendDiagnostic(_ text: String) {
+        guard let connection, connection.state == .ready else { return }
+        connection.send(content: AudioFrameDecoder.encodeDiagnostic(text), completion: .contentProcessed { _ in })
+    }
+
     func send(_ frame: AudioFrame) {
         guard let connection, connection.state == .ready else { return }
         connection.send(content: frame.encoded(), completion: .contentProcessed { _ in })
