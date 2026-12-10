@@ -1,0 +1,24 @@
+name: Runner ping
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publish a timestamp
+        continue-on-error: true
+        run: |
+          date -u +"ping %Y-%m-%dT%H:%M:%SZ commit $GITHUB_SHA" > /tmp/ping.txt
+          git config user.name ci-bot
+          git config user.email ci-bot@users.noreply.github.com
+          git checkout --orphan ping-tmp
+          git rm -rf . > /dev/null 2>&1 || true
+          cp /tmp/ping.txt ping.txt
+          git add ping.txt
+          git commit -m "ping"
+          git push -f origin ping-tmp:ping-log
