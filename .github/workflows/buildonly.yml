@@ -1,0 +1,38 @@
+name: Compile check
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+jobs:
+  compile:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate and build
+        run: |
+          xcodegen generate
+          xcodebuild build-for-testing \
+            -project LiveArabicTranslator.xcodeproj \
+            -scheme LiveArabicTranslator \
+            -destination "generic/platform=iOS Simulator" \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            > build.log 2>&1 || true
+          grep -E "error:|BUILD (SUCCEEDED|FAILED)" build.log | tail -20
+      - name: Publish
+        if: always()
+        continue-on-error: true
+        run: |
+          git config user.name ci-bot
+          git config user.email ci-bot@users.noreply.github.com
+          git checkout --orphan bo-tmp || true
+          git rm -rf . > /dev/null 2>&1 || true
+          mkdir -p ci
+          cp build.log ci/buildonly.log
+          git add -A ci
+          git commit -m "compile check $(date -u +%Y-%m-%dT%H:%M:%SZ)" || true
+          git push -f origin bo-tmp:bo-log
