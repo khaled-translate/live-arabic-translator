@@ -29,6 +29,7 @@ final class SessionViewModel: ObservableObject {
     private let captureSelfTest = CaptureSelfTest()
     private let microphone = MicrophoneCapture()
     private var broadcastFrames = 0
+    private var microphoneRestarts = 0
     private let isUITesting = ProcessInfo.processInfo.arguments.contains("-uiTesting")
     private var subscriptions: Set<AnyCancellable> = []
     private var watchdog: Task<Void, Never>?
@@ -209,6 +210,7 @@ final class SessionViewModel: ObservableObject {
         guard source != audioSource else { return }
         audioSource = source
         broadcastFrames = 0
+        microphoneRestarts = 0
         framesReceived = 0
         lastFrameAt = nil
         if source == .microphone {
@@ -278,6 +280,18 @@ final class SessionViewModel: ObservableObject {
                 self.retryWithoutOnDeviceIfSilent()
             }
         }
+    }
+
+    /// A background app can lose its audio engine without an error. If the microphone is the
+    /// source and nothing has arrived for a while, start it again.
+    private func restartMicrophoneIfSilent() {
+        guard audioSource == .microphone, isRunning, microphoneRestarts < 3 else { return }
+        let silentFor = lastFrameAt.map { Date().timeIntervalSince($0) } ?? Date().timeIntervalSince(startedAt)
+        guard silentFor > 5 else { return }
+        microphoneRestarts += 1
+        log("microphone: nothing for \(Int(silentFor))s, restarting the engine (attempt \(microphoneRestarts))")
+        microphone.stop()
+        _ = microphone.start()
     }
 
     /// Ten seconds of digital silence with frames arriving: give the audio route back to the
@@ -355,10 +369,12 @@ final class SessionViewModel: ObservableObject {
         if framesReceived == 0 {
             let waited = now.timeIntervalSince(startedAt)
             if waited > 15 {
-                pip.show("لا يصل صوت. ابدأ البث من مركز التحكم واختر Live Arabic")
+                pip.show(audioSource == .microphone ? "لا يصل صوت. ارفع الصوت وشغّل الفيديو" : "لا يصل صوت. ابدأ البث من مركز التحكم واختر Live Arabic")
                 if !warnedAboutSilence {
                     warnedAboutSilence = true
-                    log("No audio has arrived on port \(SharedConfig.audioPort). Start the broadcast from Control Center and choose Live Arabic.")
+                    log(audioSource == .microphone
+                        ? "No sound has reached the microphone. Turn the volume up and play the video."
+                        : "No audio has arrived on port \(SharedConfig.audioPort). Start the broadcast from Control Center and choose Live Arabic.")
                 }
             } else if waited > 3 {
                 pip.show("بانتظار صوت البث…")
