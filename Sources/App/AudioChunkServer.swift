@@ -21,12 +21,13 @@ final class AudioChunkServer {
     private let statsLock = NSLock()
     private var bytes = 0
     private var frameCount = 0
+    private var peak: Float = 0
 
     /// Bytes and frames received since the last call, so a silent socket shows as zero.
-    func takeStats() -> (bytes: Int, frames: Int, connections: Int) {
+    func takeStats() -> (bytes: Int, frames: Int, connections: Int, peak: Float) {
         statsLock.lock(); defer { statsLock.unlock() }
-        let result = (bytes, frameCount, connections.count)
-        bytes = 0; frameCount = 0
+        let result = (bytes, frameCount, connections.count, peak)
+        bytes = 0; frameCount = 0; peak = 0
         return result
     }
 
@@ -151,7 +152,18 @@ final class AudioChunkServer {
                 let frames = decoder.append(data)
                 let notes = decoder.takeDiagnostics()
                 self.decoders[key] = decoder
-                self.statsLock.lock(); self.bytes += data.count; self.frameCount += frames.count; self.statsLock.unlock()
+                var windowPeak: Float = 0
+                for frame in frames {
+                    for sample in frame.samples {
+                        let value = abs(sample)
+                        if value > windowPeak { windowPeak = value }
+                    }
+                }
+                self.statsLock.lock()
+                self.bytes += data.count
+                self.frameCount += frames.count
+                if windowPeak > self.peak { self.peak = windowPeak }
+                self.statsLock.unlock()
                 for note in notes { self.onStatus?("Extension: \(note)") }
                 for frame in frames { self.onFrame?(frame) }
             }

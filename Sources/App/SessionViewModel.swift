@@ -223,7 +223,7 @@ final class SessionViewModel: ObservableObject {
                 self.statsTick += 1
                 if self.statsTick % 3 == 0 {
                     let stats = self.server.takeStats()
-                    self.log("socket: \(stats.frames) frames, \(stats.bytes) bytes, \(stats.connections) conn | speech: \(self.transcriber.appendedFrames) handed, \(self.transcriber.partialCount) partials, task \(self.transcriber.isRunning ? "running" : "stopped")")
+                    self.log("socket: \(stats.frames) frames, \(stats.bytes) bytes, peak \(String(format: "%.3f", stats.peak)), \(stats.connections) conn | speech: \(self.transcriber.appendedFrames) handed, \(self.transcriber.partialCount) partials, task \(self.transcriber.isRunning ? "running" : "stopped")")
                 }
                 self.retryWithoutOnDeviceIfSilent()
             }
