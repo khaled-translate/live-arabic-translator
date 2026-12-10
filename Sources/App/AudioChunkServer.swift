@@ -2,6 +2,10 @@ import Foundation
 import Network
 
 /// Receives framed PCM from the broadcast extension over loopback TCP.
+///
+/// The port is opened once and kept open. Asking again (the app becomes active, the first audio
+/// frame arrives) only opens it when it is not already open: closing and immediately reopening a
+/// listening socket loses the port to "Address already in use" and leaves the capture dead.
 final class AudioChunkServer {
     var onFrame: ((AudioFrame) -> Void)?
     var onStatus: ((String) -> Void)?
@@ -11,10 +15,50 @@ final class AudioChunkServer {
     private var connections: [ObjectIdentifier: NWConnection] = [:]
     private var decoders: [ObjectIdentifier: AudioFrameDecoder] = [:]
     private var wantsListening = false
+    private var port: UInt16 = SharedConfig.audioPort
+    private var retryTask: DispatchWorkItem?
+    private var retries = 0
 
     func start(port: UInt16 = SharedConfig.audioPort) {
-        wantsListening = true
-        stopListener()
+        queue.async {
+            self.wantsListening = true
+            self.port = port
+            self.ensureListeningLocked()
+        }
+    }
+
+    /// Opens the port only if it is not already open. Safe to call as often as the app likes.
+    func ensureListening() {
+        queue.async { self.ensureListeningLocked() }
+    }
+
+    func stop() {
+        queue.async {
+            self.wantsListening = false
+            self.retryTask?.cancel()
+            self.retryTask = nil
+            self.listener?.cancel()
+            self.listener = nil
+            for connection in self.connections.values { connection.cancel() }
+            self.connections.removeAll()
+            self.decoders.removeAll()
+        }
+    }
+
+    private func ensureListeningLocked() {
+        guard wantsListening else { return }
+        if let listener {
+            switch listener.state {
+            case .ready, .setup, .waiting:
+                return
+            case .cancelled, .failed:
+                self.listener = nil
+            @unknown default:
+                self.listener = nil
+            }
+        }
+        retryTask?.cancel()
+        retryTask = nil
         guard let nwPort = NWEndpoint.Port(rawValue: port) else {
             onStatus?("Invalid audio port \(port)")
             return
@@ -27,38 +71,42 @@ final class AudioChunkServer {
                 self?.accept(connection)
             }
             listener.stateUpdateHandler = { [weak self] state in
+                guard let self else { return }
                 switch state {
                 case .ready:
-                    self?.onStatus?("Listening for capture on port \(port)")
+                    self.retries = 0
+                    self.onStatus?("Listening for capture on port \(self.port)")
                 case .failed(let error):
-                    self?.onStatus?("Audio listener failed: \(error.localizedDescription)")
-                    // The port can be torn down while the app is suspended; reopen it so the
-                    // broadcast extension can reconnect.
-                    if self?.wantsListening == true {
-                        self?.queue.asyncAfter(deadline: .now() + 2) { self?.start(port: port) }
-                    }
+                    self.onStatus?("Audio listener failed: \(error.localizedDescription)")
+                    listener.cancel()
+                    if self.listener === listener { self.listener = nil }
+                    self.scheduleRebind()
+                case .cancelled:
+                    if self.listener === listener { self.listener = nil }
                 default:
                     break
                 }
             }
-            listener.start(queue: queue)
             self.listener = listener
+            listener.start(queue: queue)
         } catch {
             onStatus?("Could not start the audio server: \(error.localizedDescription)")
+            scheduleRebind()
         }
     }
 
-    func stop() {
-        wantsListening = false
-        stopListener()
-    }
-
-    private func stopListener() {
-        listener?.cancel()
-        listener = nil
-        for connection in connections.values { connection.cancel() }
-        connections.removeAll()
-        decoders.removeAll()
+    private func scheduleRebind() {
+        guard wantsListening, retryTask == nil else { return }
+        retries += 1
+        let delay = min(pow(2.0, Double(retries)), 10.0)
+        onStatus?("Retrying the capture port in \(Int(delay))s")
+        let task = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            self.retryTask = nil
+            self.ensureListeningLocked()
+        }
+        retryTask = task
+        queue.asyncAfter(deadline: .now() + delay, execute: task)
     }
 
     private func accept(_ connection: NWConnection) {

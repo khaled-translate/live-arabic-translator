@@ -2,10 +2,12 @@ import XCTest
 @testable import LiveArabicTranslator
 
 /// Proves the capture socket without a broadcast and without a phone: a stub client speaks the
-/// same protocol the broadcast extension does, and the app has to accept it even when the port
-/// was not open when the client started.
+/// same protocol the broadcast extension does, and the app has to accept it.
 final class AudioSocketTests: XCTestCase {
-    func testTheSenderReconnectsWhenThePortOpensLate() {
+    private let frame = AudioFrame(sampleRate: 16_000, samples: Array(repeating: 0.01, count: 320))
+
+    /// The case that broke on the phone: the client starts before the port is open.
+    func testTheSenderKeepsRetryingUntilThePortOpens() {
         let port: UInt16 = 47911
         let server = AudioChunkServer()
         let arrived = expectation(description: "frames reach a port that opened after the client started")
@@ -18,11 +20,10 @@ final class AudioSocketTests: XCTestCase {
         let sender = AudioChunkSender(port: port)
         sender.start()   // nothing is listening yet, so the first attempt has to fail
 
-        let frame = AudioFrame(sampleRate: 16_000, samples: Array(repeating: 0.01, count: 320))
         DispatchQueue(label: "audio-socket-test").async {
             let deadline = Date().addingTimeInterval(15)
             while Date() < deadline && frames < 2 {
-                sender.send(frame)
+                sender.send(self.frame)
                 usleep(150_000)
             }
         }
@@ -52,11 +53,11 @@ final class AudioSocketTests: XCTestCase {
 
         let sender = AudioChunkSender(port: port)
         sender.start()
-        let frame = AudioFrame(sampleRate: 22_050, samples: samples)
+        let outgoing = AudioFrame(sampleRate: 22_050, samples: samples)
         DispatchQueue(label: "audio-socket-test").async {
             let deadline = Date().addingTimeInterval(10)
-            while Date() < deadline {
-                sender.send(frame)
+            while Date() < deadline && !checked {
+                sender.send(outgoing)
                 usleep(150_000)
             }
         }
@@ -64,5 +65,50 @@ final class AudioSocketTests: XCTestCase {
         wait(for: [arrived], timeout: 12)
         sender.stop()
         server.stop()
+    }
+
+    /// Coming back to the app used to close the listening socket and immediately reopen it, which
+    /// lost the port to "Address already in use" and killed the capture.
+    func testReopeningOnEveryForegroundEventKeepsThePortWorking() {
+        let port: UInt16 = 47913
+        let server = AudioChunkServer()
+        let lock = NSLock()
+        var statuses: [String] = []
+        server.onStatus = { message in
+            lock.lock(); statuses.append(message); lock.unlock()
+        }
+        let arrived = expectation(description: "frames still arrive after repeated foreground events")
+        var received = 0
+        server.onFrame = { _ in
+            received += 1
+            if received == 1 { arrived.fulfill() }
+        }
+
+        server.start(port: port)
+        usleep(400_000)
+        for _ in 0..<6 {
+            server.ensureListening()
+            usleep(120_000)
+        }
+
+        let sender = AudioChunkSender(port: port)
+        sender.start()
+        DispatchQueue(label: "audio-socket-test").async {
+            let deadline = Date().addingTimeInterval(10)
+            while Date() < deadline && received == 0 {
+                sender.send(self.frame)
+                usleep(150_000)
+            }
+        }
+
+        wait(for: [arrived], timeout: 12)
+        sender.stop()
+        server.stop()
+
+        lock.lock(); let snapshot = statuses; lock.unlock()
+        XCTAssertFalse(snapshot.contains { $0.contains("Address already in use") },
+                       "the port was rebound on top of itself: \(snapshot)")
+        XCTAssertFalse(snapshot.contains { $0.hasPrefix("Audio listener failed") },
+                       "the listener failed: \(snapshot)")
     }
 }

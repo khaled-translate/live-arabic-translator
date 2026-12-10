@@ -55,7 +55,22 @@ final class PiPManager: NSObject, ObservableObject {
             // Never leave the window looking idle: say what it is waiting for.
             show("بانتظار صوت البث… ابدأ البث من مركز التحكم")
         }
-        controller?.startPictureInPicture()
+        lastError = nil
+        guard let controller else {
+            lastError = "Picture in Picture could not be created."
+            return
+        }
+        controller.startPictureInPicture()
+        // The result arrives on the delegate a moment later, so do not call it a failure here.
+        // If nothing has happened after a second, say why in plain words.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak self] in
+            guard let self, !self.isActive, self.lastError == nil else { return }
+            if controller.isPictureInPicturePossible {
+                self.lastError = "Picture in Picture did not start."
+            } else {
+                self.lastError = "Picture in Picture needs the caption view on screen in the app first."
+            }
+        }
     }
 
     func stop() {

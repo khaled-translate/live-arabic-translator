@@ -60,9 +60,19 @@ final class SessionViewModel: ObservableObject {
             .sink { [weak self] _ in
                 Task { @MainActor in
                     guard let self, self.isRunning else { return }
-                    self.server.start()
-                    self.log("App active again, capture port reopened")
+                    // Only opens the port if it is not open already.
+                    self.server.ensureListening()
                 }
+            }
+            .store(in: &subscriptions)
+        pip.$isActive
+            .removeDuplicates()
+            .dropFirst()
+            .receive(on: RunLoop.main)
+            .sink { [weak self] active in
+                guard let self else { return }
+                self.pipActive = active
+                self.log(active ? "Floating window is up" : "Floating window stopped")
             }
             .store(in: &subscriptions)
     }
@@ -157,6 +167,9 @@ final class SessionViewModel: ObservableObject {
         pip.start()
         pipActive = pip.isActive
         pipError = pip.lastError
+        if let error = pip.lastError {
+            log("Floating window: \(error)")
+        }
     }
 
     /// Tells him what the floating window is waiting for instead of sitting there with a placeholder.
@@ -196,8 +209,7 @@ final class SessionViewModel: ObservableObject {
         lastFrameAt = Date()
         if framesReceived == 1, !pip.isActive {
             toggleFloatingCaptions()
-            log(pip.isActive ? "Floating captions started with the first audio frame"
-                             : "Floating captions did not start: \(pip.lastError ?? "unknown reason")")
+            log("Audio arrived, asked for the floating window")
         }
         transcriber.append(frame)
     }

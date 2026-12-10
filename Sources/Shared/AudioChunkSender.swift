@@ -15,8 +15,9 @@ final class AudioChunkSender {
         self.port = port
     }
 
-    /// Keeps trying for as long as the broadcast runs: the containing app can be suspended when the
-    /// broadcast starts, so the first attempt often fails and has to be repeated until it answers.
+    /// Keeps trying for as long as the broadcast runs. The app can be suspended, or reopening its
+    /// port, when the broadcast starts, so a refused connection has to be dropped and retried
+    /// rather than left sitting in a waiting state.
     func start() {
         queue.async {
             self.wantsConnection = true
@@ -33,16 +34,22 @@ final class AudioChunkSender {
             switch state {
             case .ready:
                 self.retryDelay = 0.25
-            case .failed, .cancelled:
-                connection.cancel()
+            case .waiting, .failed:
+                self.discard(connection)
+            case .cancelled:
                 if self.connection === connection { self.connection = nil }
-                self.scheduleRetry()
             default:
                 break
             }
         }
         self.connection = connection
         connection.start(queue: queue)
+    }
+
+    private func discard(_ connection: NWConnection) {
+        connection.cancel()
+        if self.connection === connection { self.connection = nil }
+        scheduleRetry()
     }
 
     private func scheduleRetry() {
