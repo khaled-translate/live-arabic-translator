@@ -21,7 +21,13 @@ final class PipelineSelfTest: ObservableObject {
 
     func run() async {
         log("pipeline self test start")
+        await runPipeline()
+        await reportLanguages()
+        finished = true
+        log("pipeline self test end")
+    }
 
+    private func runPipeline() async {
         let authorization = await SpeechTranscriber.requestAuthorization()
         log("speech permission: \(PipelineSelfTest.describe(authorization))")
 
@@ -30,7 +36,6 @@ final class PipelineSelfTest: ObservableObject {
         log(String(format: "clip: %d frames, %.2fs of audio", clip.count, seconds))
         guard !clip.isEmpty else {
             log("clip: the device produced no audio, stopping")
-            finished = true
             return
         }
 
@@ -55,7 +60,6 @@ final class PipelineSelfTest: ObservableObject {
             try transcriber.start()
         } catch {
             log("speech: \(error.localizedDescription)")
-            finished = true
             return
         }
 
@@ -79,9 +83,6 @@ final class PipelineSelfTest: ObservableObject {
             await translate(transcript)
         }
 
-        await reportLanguages()
-        finished = true
-        log("pipeline self test end")
     }
 
     private func translate(_ text: String) async {

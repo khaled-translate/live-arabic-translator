@@ -36,11 +36,27 @@ final class SpeechTranscriber {
     var isAvailable: Bool { recognizer?.isAvailable ?? false }
     var supportsOnDeviceRecognition: Bool { recognizer?.supportsOnDeviceRecognition ?? false }
 
-    static func requestAuthorization() async -> SFSpeechRecognizerAuthorizationStatus {
-        await withCheckedContinuation { continuation in
-            SFSpeechRecognizer.requestAuthorization { status in
-                continuation.resume(returning: status)
+    /// Asks for speech permission, but never blocks the caller forever: the system prompt can sit
+    /// unanswered, and a pipeline that waits on it silently looks broken.
+    static func requestAuthorization(timeout: TimeInterval = 8) async -> SFSpeechRecognizerAuthorizationStatus {
+        let current = SFSpeechRecognizer.authorizationStatus()
+        guard current == .notDetermined else { return current }
+
+        return await withTaskGroup(of: SFSpeechRecognizerAuthorizationStatus?.self) { group in
+            group.addTask {
+                await withCheckedContinuation { continuation in
+                    SFSpeechRecognizer.requestAuthorization { status in
+                        continuation.resume(returning: status)
+                    }
+                }
             }
+            group.addTask {
+                try? await Task.sleep(nanoseconds: UInt64(timeout * 1_000_000_000))
+                return nil
+            }
+            let first = await group.next() ?? nil
+            group.cancelAll()
+            return first ?? SFSpeechRecognizer.authorizationStatus()
         }
     }
 

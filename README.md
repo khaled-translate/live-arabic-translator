@@ -65,3 +65,35 @@ without a browser.
 - The PiP window shows one or two lines at a time; it is not a full transcript.
 - Source language is fixed to English in this version (Instagram content is mostly English);
   other source languages need a picker and a downloaded speech model.
+
+## Languages
+
+Arabic is always the caption language. The source language can be any language the iPhone can
+both hear and translate, and the list is asked from the phone at runtime
+(`LanguageCatalog`), not hard coded: `SFSpeechRecognizer.supportedLocales()` for speech and
+`LanguageAvailability` for the English/German/Turkish/etc to Arabic pair.
+
+- **Auto detect** (default): the recognizer starts in English, and `LanguageAutoDetector` reads
+  the recognized text with `NLLanguageRecognizer`. When the same different language is detected
+  confidently twice in a row, recognition restarts in that language.
+- **Manual pick**: choose one language from the list. This is the reliable mode, because auto
+  detect can only judge text a recognizer already produced, so a badly wrong starting language
+  gives it poor material to work with.
+
+Languages offered when the device supports them: English, Spanish, French, German, Italian,
+Portuguese, Dutch, Turkish, Russian, Ukrainian, Polish, Hindi, Indonesian, Japanese, Korean,
+Chinese, Thai, Vietnamese. A language is only shown if the phone reports both speech support and
+a supported (or installed) Arabic translation pair.
+
+## Pipeline self test
+
+`-pipelineSelfTest` launch argument runs the whole chain inside the app with no microphone and no
+Instagram: `AVSpeechSynthesizer` renders a spoken sentence offline, the frames go through the same
+encoder and the same loopback socket the capture extension uses, `SFSpeechRecognizer` transcribes
+them, the Translation framework turns the transcript into Arabic, and the app prints the result
+plus the per language support table. `Tests/AppUITests/PipelineSelfTestUITests.swift` runs it in
+CI and prints the report into the build log.
+
+What this proves: the transport, the framing, the recognizer wiring, the translation wiring and the
+language table all work on a real iOS runtime. What it does not prove: capturing another app's
+audio, which needs the broadcast extension on a physical iPhone.

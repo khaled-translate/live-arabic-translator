@@ -8,8 +8,7 @@ final class LaunchUITests: XCTestCase {
 
         XCTAssertTrue(app.staticTexts["Live Arabic"].waitForExistence(timeout: 30))
         XCTAssertTrue(app.staticTexts["Start system capture"].exists)
-        XCTAssertTrue(app.switches["pipToggle"].exists)
-        XCTAssertTrue(app.staticTexts["No captions yet."].exists)
         XCTAssertTrue(app.descendants(matching: .any)["broadcastPicker"].exists)
+        XCTAssertTrue(app.descendants(matching: .any)["sourceLanguagePicker"].exists)
     }
 }

@@ -6,17 +6,23 @@ final class PipelineSelfTestUITests: XCTestCase {
         app.launchArguments = ["-pipelineSelfTest"]
         app.launch()
 
-        let permissionDeadline = Date().addingTimeInterval(25)
+        // System permission prompts belong to SpringBoard, not to the app under test.
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let permissionDeadline = Date().addingTimeInterval(40)
         while Date() < permissionDeadline {
-            if app.alerts.buttons["Allow"].exists {
-                app.alerts.buttons["Allow"].tap()
-                break
+            for source in [springboard, app] {
+                let allow = source.alerts.buttons["Allow"]
+                if allow.exists {
+                    allow.tap()
+                    break
+                }
+                let ok = source.alerts.buttons["OK"]
+                if ok.exists {
+                    ok.tap()
+                    break
+                }
             }
-            if app.alerts.buttons["OK"].exists {
-                app.alerts.buttons["OK"].tap()
-                break
-            }
-            usleep(300_000)
+            usleep(400_000)
         }
 
         XCTAssertTrue(app.staticTexts["selfTestDone"].waitForExistence(timeout: 240))
