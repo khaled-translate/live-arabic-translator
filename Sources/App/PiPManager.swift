@@ -117,7 +117,9 @@ final class PiPManager: NSObject, ObservableObject {
     private func configureAudioSession() {
         let session = AVAudioSession.sharedInstance()
         do {
-            try session.setCategory(.playback, mode: .moviePlayback, options: [.mixWithOthers])
+            // Recording is included on purpose: the speech recogniser produces nothing on a
+            // playback-only session, and the caption window must not take that away from it.
+            try session.setCategory(.playAndRecord, mode: .default, options: [.mixWithOthers, .defaultToSpeaker])
             try session.setActive(true)
         } catch {
             lastError = "Audio session for Picture in Picture failed: \(error.localizedDescription)"

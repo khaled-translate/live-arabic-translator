@@ -46,7 +46,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
                     sender.sendDiagnostic("dropped buffer: \(reason)")
                 }
             }
-            if Date().timeIntervalSince(lastReport) >= 5 {
+            if Date().timeIntervalSince(lastReport) >= 15 {
                 lastReport = Date()
                 sender.sendDiagnostic("buffers received \(received), converted \(converted), dropped \(dropped)")
             }

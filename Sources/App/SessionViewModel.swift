@@ -31,6 +31,8 @@ final class SessionViewModel: ObservableObject {
     private var startedAt = Date()
     private var lastFrameAt: Date?
     private var warnedAboutSilence = false
+    private var speechFallbackTried = false
+    private var firstPartialLogged = false
 
     init() {
         server.onFrame = { [weak self] frame in
@@ -43,13 +45,23 @@ final class SessionViewModel: ObservableObject {
         autoDetector.minimumConfidence = 0.85
         autoDetector.confirmationsNeeded = 3
         transcriber.onPartial = { [weak self] text in
-            Task { @MainActor in self?.handleTranscript(text, isFinal: false) }
+            Task { @MainActor in
+                guard let self else { return }
+                if !self.firstPartialLogged, !text.isEmpty {
+                    self.firstPartialLogged = true
+                    self.log("First partial: \(text.prefix(80))")
+                }
+                self.handleTranscript(text, isFinal: false)
+            }
         }
         transcriber.onFinal = { [weak self] text in
             Task { @MainActor in
                 self?.handleTranscript(text, isFinal: true)
                 self?.restartRecognition(reason: nil)
             }
+        }
+        transcriber.onLog = { [weak self] message in
+            Task { @MainActor in self?.log(message) }
         }
         transcriber.onError = { [weak self] message in
             Task { @MainActor in
@@ -145,6 +157,8 @@ final class SessionViewModel: ObservableObject {
         startedAt = Date()
         lastFrameAt = nil
         warnedAboutSilence = false
+        speechFallbackTried = false
+        firstPartialLogged = false
         server.start()
         do {
             try transcriber.start()
@@ -177,6 +191,8 @@ final class SessionViewModel: ObservableObject {
         pip.start()
         pipActive = pip.isActive
         pipError = pip.lastError
+        // The window opens with a "waiting for broadcast audio" line; replace it once audio is here.
+        if pip.isActive, framesReceived > 0 { pip.show("وصل الصوت. عم يسمع…") }
         if let error = pip.lastError {
             log("Floating window: \(error)")
         }
@@ -207,9 +223,23 @@ final class SessionViewModel: ObservableObject {
                 self.statsTick += 1
                 if self.statsTick % 3 == 0 {
                     let stats = self.server.takeStats()
-                    self.log("socket: \(stats.frames) frames, \(stats.bytes) bytes in ~4.5s, \(stats.connections) connection(s)")
+                    self.log("socket: \(stats.frames) frames, \(stats.bytes) bytes, \(stats.connections) conn | speech: \(self.transcriber.appendedFrames) handed, \(self.transcriber.partialCount) partials, task \(self.transcriber.isRunning ? "running" : "stopped")")
                 }
+                self.retryWithoutOnDeviceIfSilent()
             }
+        }
+    }
+
+    /// On-device recognition can stay silent on a real device while server-based recognition
+    /// works. If audio is flowing and nothing comes back, try the other one and say so.
+    private func retryWithoutOnDeviceIfSilent() {
+        guard !speechFallbackTried, transcriber.appendedFrames > 100, transcriber.partialCount == 0,
+              Date().timeIntervalSince(startedAt) > 25 else { return }
+        speechFallbackTried = true
+        log("speech: \(transcriber.appendedFrames) frames handed over and no partial result; retrying with on-device off")
+        transcriber.preferOnDevice = false
+        do { try transcriber.start() } catch {
+            log("speech retry failed: \(error.localizedDescription)")
         }
     }
 
@@ -236,9 +266,13 @@ final class SessionViewModel: ObservableObject {
         guard isRunning else { return }
         framesReceived += 1
         lastFrameAt = Date()
-        if framesReceived == 1, !pip.isActive {
-            toggleFloatingCaptions()
-            log("Audio arrived, asked for the floating window")
+        if framesReceived == 1 {
+            log("First frame from the broadcast: \(frame.samples.count) samples at \(Int(frame.sampleRate))Hz")
+            if !pip.isActive {
+                toggleFloatingCaptions()
+                log("Audio arrived, asked for the floating window")
+            }
+            if pip.isActive { pip.show("وصل الصوت. عم يسمع…") }
         }
         transcriber.append(frame)
     }

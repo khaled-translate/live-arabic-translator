@@ -21,6 +21,20 @@ final class SpeechTranscriber {
     var onPartial: ((String) -> Void)?
     var onFinal: ((String) -> Void)?
     var onError: ((String) -> Void)?
+    /// Stage notes for the on-screen activity log, so a silent pipeline says where it stopped.
+    var onLog: ((String) -> Void)?
+
+    private let counterLock = NSLock()
+    private var handedFrames = 0
+    private var partials = 0
+    private var ended = false
+
+    var appendedFrames: Int { counterLock.lock(); defer { counterLock.unlock() }; return handedFrames }
+    var partialCount: Int { counterLock.lock(); defer { counterLock.unlock() }; return partials }
+    var isRunning: Bool { counterLock.lock(); defer { counterLock.unlock() }; return task != nil && !ended }
+
+    /// Set false to fall back to server-based recognition when the on-device one stays silent.
+    var preferOnDevice = true
 
     private(set) var languageCode: String
     private var recognizer: SFSpeechRecognizer?
@@ -74,20 +88,24 @@ final class SpeechTranscriber {
         guard let recognizer, recognizer.isAvailable else { throw TranscriptionError.recognizerUnavailable }
         stop()
 
+        let session = activateAudioSession()
         let request = SFSpeechAudioBufferRecognitionRequest()
         request.shouldReportPartialResults = true
         request.taskHint = .dictation
-        usesOnDeviceRecognition = recognizer.supportsOnDeviceRecognition
+        usesOnDeviceRecognition = preferOnDevice && recognizer.supportsOnDeviceRecognition
         if usesOnDeviceRecognition {
             request.requiresOnDeviceRecognition = true
         }
         self.request = request
         generation += 1
         let mine = generation
+        counterLock.lock(); handedFrames = 0; partials = 0; ended = false; counterLock.unlock()
+        onLog?("speech: listening in \(languageCode), on-device \(usesOnDeviceRecognition ? "yes" : "no"), permission \(SpeechTranscriber.describe(SFSpeechRecognizer.authorizationStatus())), \(session)")
 
         task = recognizer.recognitionTask(with: request) { [weak self] result, error in
             guard let self, self.generation == mine else { return }
             if let result {
+                self.counterLock.lock(); self.partials += 1; self.counterLock.unlock()
                 let text = result.bestTranscription.formattedString
                 if result.isFinal {
                     self.onFinal?(text)
@@ -96,21 +114,51 @@ final class SpeechTranscriber {
                 }
             }
             if let error {
+                self.counterLock.lock(); self.ended = true; self.counterLock.unlock()
                 let e = error as NSError
                 self.onError?("\(e.localizedDescription) [\(e.domain) \(e.code)]")
             }
         }
     }
 
-    func append(_ frame: AudioFrame) {
-        guard let request else { return }
+    /// Speech recognition needs a session that allows recording. The floating window sets a
+    /// playback-only session, and a playback session leaves the recogniser producing nothing.
+    private func activateAudioSession() -> String {
+        let session = AVAudioSession.sharedInstance()
+        let before = session.category.rawValue
+        do {
+            try session.setCategory(.playAndRecord, mode: .default, options: [.mixWithOthers, .defaultToSpeaker])
+            try session.setActive(true)
+            return "session \(before) -> \(session.category.rawValue)"
+        } catch {
+            return "session stayed \(before), could not change it: \(error.localizedDescription)"
+        }
+    }
+
+    static func describe(_ status: SFSpeechRecognizerAuthorizationStatus) -> String {
+        switch status {
+        case .authorized: return "authorized"
+        case .denied: return "denied"
+        case .restricted: return "restricted"
+        case .notDetermined: return "not determined"
+        @unknown default: return "unknown"
+        }
+    }
+
+    @discardableResult
+    func append(_ frame: AudioFrame) -> Bool {
+        guard let request else {
+            onLog?("speech: dropped a frame, no recognition request")
+            return false
+        }
         guard let format = AVAudioFormat(commonFormat: .pcmFormatFloat32,
                                          sampleRate: frame.sampleRate,
                                          channels: 1,
                                          interleaved: false),
               let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(frame.samples.count)),
               let channel = buffer.floatChannelData?[0] else {
-            return
+            onLog?("speech: dropped a frame, no audio format for \(Int(frame.sampleRate))Hz")
+            return false
         }
         buffer.frameLength = AVAudioFrameCount(frame.samples.count)
         frame.samples.withUnsafeBufferPointer { source in
@@ -118,6 +166,8 @@ final class SpeechTranscriber {
             channel.update(from: base, count: frame.samples.count)
         }
         request.append(buffer)
+        counterLock.lock(); handedFrames += 1; counterLock.unlock()
+        return true
     }
 
     /// Ends the audio stream but keeps the task alive so the final result still arrives.
@@ -131,5 +181,6 @@ final class SpeechTranscriber {
         task?.cancel()
         request = nil
         task = nil
+        counterLock.lock(); ended = true; counterLock.unlock()
     }
 }
