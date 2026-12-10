@@ -22,8 +22,18 @@ final class TranslationCoordinator: ObservableObject {
     private var queue: [PendingTranslation] = []
     private var prepared = false
 
+    private var resolvedTarget: Locale.Language?
+
     private var sourceLanguage: Locale.Language { Locale.Language(identifier: SharedConfig.defaultSourceLanguage) }
-    private var targetLanguage: Locale.Language { Locale.Language(identifier: SharedConfig.targetLanguage) }
+    private var targetLanguage: Locale.Language { resolvedTarget ?? Locale.Language(identifier: SharedConfig.targetLanguage) }
+
+    /// Apple's own value for Arabic is a regional variant, and pair checks only work with the
+    /// exact values the framework publishes.
+    private func resolveTargetLanguage() async {
+        guard resolvedTarget == nil else { return }
+        let supported = await LanguageAvailability().supportedLanguages
+        resolvedTarget = supported.first { $0.languageCode?.identifier == SharedConfig.targetLanguage }
+    }
 
     func requestTranslation(of text: String,
                             completion: @escaping (String) -> Void,
@@ -42,6 +52,7 @@ final class TranslationCoordinator: ObservableObject {
         if !prepared {
             prepared = true
             if !allowModelDownload {
+                await resolveTargetLanguage()
                 let status = await LanguageAvailability().status(from: sourceLanguage, to: targetLanguage)
                 guard status == .installed else {
                     availabilityText = "Arabic models not installed here (status: \(status))"
@@ -79,6 +90,7 @@ final class TranslationCoordinator: ObservableObject {
     }
 
     func refreshAvailability() async {
+        await resolveTargetLanguage()
         let status = await LanguageAvailability().status(from: sourceLanguage, to: targetLanguage)
         switch status {
         case .installed:

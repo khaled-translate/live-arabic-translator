@@ -108,6 +108,19 @@ final class PipelineSelfTest: ObservableObject {
         let appleLanguages = await LanguageCatalog.appleSupportedLanguages()
         let codes = appleLanguages.map { $0.minimalIdentifier }.sorted()
         log("apple translation languages (\(codes.count)): \(codes.joined(separator: ","))")
+
+        let availability = LanguageAvailability()
+        func language(_ code: String) -> Locale.Language? {
+            appleLanguages.first { $0.languageCode?.identifier == code }
+        }
+        for (from, to) in [("en", "ar"), ("en", "es"), ("es", "en"), ("de", "ar")] {
+            guard let source = language(from), let target = language(to) else {
+                log("pair \(from)->\(to): language missing")
+                continue
+            }
+            let status = await availability.status(from: source, to: target)
+            log("pair \(from)->\(to): \(status)")
+        }
         let support = await LanguageCatalog.allSupport()
         for item in support {
             log("lang \(item.option.code): speech=\(item.speechAvailable ? "yes" : "no") onDevice=\(item.onDeviceSpeech ? "yes" : "no") toArabic=\(item.translation.rawValue)")
