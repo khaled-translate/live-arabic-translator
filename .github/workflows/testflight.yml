@@ -1,6 +1,9 @@
 name: TestFlight upload
 
 on:
+  push:
+    tags:
+      - "testflight-*"
   workflow_dispatch:
     inputs:
       build_number:
