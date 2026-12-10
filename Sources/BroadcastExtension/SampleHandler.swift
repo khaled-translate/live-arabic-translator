@@ -4,13 +4,18 @@ import ReplayKit
 /// Receives the system broadcast audio, including audio played by other apps.
 final class SampleHandler: RPBroadcastSampleHandler {
     private let sender = AudioChunkSender()
-    private var received = 0
-    private var converted = 0
+    private struct Channel {
+        var received = 0
+        var converted = 0
+        var peak: Float = 0
+        var loggedFormat = false
+    }
+    private var app = Channel()
+    private var mic = Channel()
     private var dropped = 0
     private var lastReport = Date()
     private var lastFormat = ""
     private var lastDropReason = ""
-    private var peak: Float = 0
 
     override func broadcastStarted(withSetupInfo setupInfo: [String: NSObject]?) {
         sender.start()
@@ -29,14 +34,31 @@ final class SampleHandler: RPBroadcastSampleHandler {
     override func processSampleBuffer(_ sampleBuffer: CMSampleBuffer, with sampleBufferType: RPSampleBufferType) {
         switch sampleBufferType {
         case .audioApp, .audioMic:
-            received += 1
+            let isApp = sampleBufferType == .audioApp
+            if isApp { app.received += 1 } else { mic.received += 1 }
             switch PCMExtractor.convert(sampleBuffer) {
             case .success(let audio):
-                converted += 1
-                for sample in audio.samples { let value = abs(sample); if value > peak { peak = value } }
+                if isApp { app.converted += 1 } else { mic.converted += 1 }
+                var windowPeak: Float = 0
+                for sample in audio.samples {
+                    let value = abs(sample)
+                    if value > windowPeak { windowPeak = value }
+                }
+                if isApp {
+                    if windowPeak > app.peak { app.peak = windowPeak }
+                    if !app.loggedFormat {
+                        app.loggedFormat = true
+                        sender.sendDiagnostic("app audio format \(audio.description)")
+                    }
+                } else {
+                    if windowPeak > mic.peak { mic.peak = windowPeak }
+                    if !mic.loggedFormat {
+                        mic.loggedFormat = true
+                        sender.sendDiagnostic("mic audio format \(audio.description)")
+                    }
+                }
                 if audio.description != lastFormat {
                     lastFormat = audio.description
-                    sender.sendDiagnostic("format \(audio.description)")
                 }
                 sender.send(AudioFrame(sampleRate: audio.sampleRate, samples: audio.samples))
             case .failure(let failure):
@@ -49,8 +71,10 @@ final class SampleHandler: RPBroadcastSampleHandler {
             }
             if Date().timeIntervalSince(lastReport) >= 15 {
                 lastReport = Date()
-                sender.sendDiagnostic("buffers received \(received), converted \(converted), dropped \(dropped), peak \(String(format: "%.3f", peak))")
-                peak = 0
+                sender.sendDiagnostic(String(format: "app: %d buffers, %d converted, peak %.3f | mic: %d buffers, %d converted, peak %.3f | dropped %d",
+                                             app.received, app.converted, app.peak, mic.received, mic.converted, mic.peak, dropped))
+                app.peak = 0
+                mic.peak = 0
             }
         default:
             break

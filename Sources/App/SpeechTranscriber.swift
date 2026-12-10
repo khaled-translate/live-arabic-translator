@@ -121,6 +121,21 @@ final class SpeechTranscriber {
         }
     }
 
+    /// Gives the audio route back to the system, to test whether our record-capable session is
+    /// what keeps the captured app's audio silent.
+    func releaseSessionForCapture() -> String {
+        let session = AVAudioSession.sharedInstance()
+        do {
+            try session.setCategory(.playback, mode: .default, options: [.mixWithOthers])
+            try session.setActive(true)
+            return "session released for capture, now \(session.category.rawValue)"
+        } catch {
+            return "session could not be released: \(error.localizedDescription)"
+        }
+    }
+
+    var sessionCategory: String { AVAudioSession.sharedInstance().category.rawValue }
+
     /// Speech recognition needs a session that allows recording. The floating window sets a
     /// playback-only session, and a playback session leaves the recogniser producing nothing.
     private func activateAudioSession() -> String {

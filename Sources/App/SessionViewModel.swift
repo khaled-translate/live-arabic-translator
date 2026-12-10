@@ -32,6 +32,7 @@ final class SessionViewModel: ObservableObject {
     private var lastFrameAt: Date?
     private var warnedAboutSilence = false
     private var speechFallbackTried = false
+    private var sessionReleaseTried = false
     private var firstPartialLogged = false
 
     init() {
@@ -158,6 +159,7 @@ final class SessionViewModel: ObservableObject {
         lastFrameAt = nil
         warnedAboutSilence = false
         speechFallbackTried = false
+        sessionReleaseTried = false
         firstPartialLogged = false
         server.start()
         do {
@@ -223,11 +225,24 @@ final class SessionViewModel: ObservableObject {
                 self.statsTick += 1
                 if self.statsTick % 3 == 0 {
                     let stats = self.server.takeStats()
-                    self.log("socket: \(stats.frames) frames, \(stats.bytes) bytes, peak \(String(format: "%.3f", stats.peak)), \(stats.connections) conn | speech: \(self.transcriber.appendedFrames) handed, \(self.transcriber.partialCount) partials, task \(self.transcriber.isRunning ? "running" : "stopped")")
+                    self.log("socket: \(stats.frames) frames, \(stats.bytes) bytes, peak \(String(format: "%.3f", stats.peak)), \(stats.connections) conn, session \(self.transcriber.sessionCategory) | speech: \(self.transcriber.appendedFrames) handed, \(self.transcriber.partialCount) partials, task \(self.transcriber.isRunning ? "running" : "stopped")")
                 }
+                self.releaseSessionIfCaptureIsSilent()
                 self.retryWithoutOnDeviceIfSilent()
             }
         }
+    }
+
+    /// Ten seconds of digital silence with frames arriving: give the audio route back to the
+    /// system and watch the peak. If it turns real, our own record session was starving the
+    /// capture; if it stays zero, the capture was silent before this build too.
+    private func releaseSessionIfCaptureIsSilent() {
+        guard !sessionReleaseTried, framesReceived > 0, Date().timeIntervalSince(startedAt) > 10 else { return }
+        sessionReleaseTried = true
+        let stats = server.takeStats()
+        guard stats.peak < 0.001 else { return }
+        let note = transcriber.releaseSessionForCapture()
+        log("capture is silent: \(note)")
     }
 
     /// Audio is flowing and the recogniser has said nothing. Before blaming the capture, feed the
