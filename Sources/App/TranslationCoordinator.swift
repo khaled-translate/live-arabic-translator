@@ -8,6 +8,7 @@ final class TranslationCoordinator: ObservableObject {
     struct PendingTranslation {
         let id = UUID()
         let text: String
+        let tokens: [String: String]
         let completion: (String) -> Void
         let failure: (String) -> Void
     }
@@ -38,7 +39,11 @@ final class TranslationCoordinator: ObservableObject {
     func requestTranslation(of text: String,
                             completion: @escaping (String) -> Void,
                             failure: @escaping (String) -> Void) {
-        queue.append(PendingTranslation(text: text, completion: completion, failure: failure))
+        let masked = ProfanityMap.shared.mask(text)
+        queue.append(PendingTranslation(text: masked.text,
+                                        tokens: masked.tokens,
+                                        completion: completion,
+                                        failure: failure))
         pendingCount = queue.count
         if configuration == nil {
             configuration = TranslationSession.Configuration(source: sourceLanguage, target: targetLanguage)
@@ -74,7 +79,8 @@ final class TranslationCoordinator: ObservableObject {
             pendingCount = queue.count
             do {
                 let response = try await session.translate(pending.text)
-                pending.completion(LevantineGlossary.apply(to: response.targetText))
+                let restored = ProfanityMap.shared.restore(response.targetText, tokens: pending.tokens)
+                pending.completion(LevantineGlossary.apply(to: restored))
             } catch {
                 pending.failure(error.localizedDescription)
             }
