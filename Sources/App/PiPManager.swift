@@ -1,0 +1,165 @@
+import AVFoundation
+import AVKit
+import Combine
+import SwiftUI
+import UIKit
+
+/// Floats Arabic captions over whatever app is on screen, using a Picture in Picture window.
+///
+/// An iPhone app cannot draw on top of another app. A PiP window is the one surface iOS allows
+/// to stay visible over other apps, so the caption line is rendered into video frames and played
+/// there.
+final class PiPManager: NSObject, ObservableObject {
+    @Published private(set) var isActive = false
+    @Published private(set) var lastError: String?
+
+    let displayLayer = AVSampleBufferDisplayLayer()
+
+    private var controller: AVPictureInPictureController?
+    private var timebase: CMTimebase?
+    private var isPaused = false
+    private var lastCaption = ""
+
+    override init() {
+        super.init()
+        displayLayer.videoGravity = .resizeAspect
+        displayLayer.backgroundColor = UIColor.black.cgColor
+    }
+
+    func makeHostView() -> UIView {
+        let view = UIView()
+        view.backgroundColor = .black
+        displayLayer.frame = view.bounds
+        displayLayer.autoresizingMask = [.layerWidthSizable, .layerHeightSizable]
+        view.layer.addSublayer(displayLayer)
+        return view
+    }
+
+    var isSupported: Bool { AVPictureInPictureController.isPictureInPictureSupported() }
+
+    func start() {
+        guard isSupported else {
+            lastError = "Picture in Picture is not available here."
+            return
+        }
+        configureAudioSession()
+        setupTimebaseIfNeeded()
+
+        if controller == nil {
+            let source = AVPictureInPictureController.ContentSource(sampleBufferDisplayLayer: displayLayer,
+                                                                    playbackDelegate: self)
+            let controller = AVPictureInPictureController(contentSource: source)
+            controller.delegate = self
+            controller.canStartPictureInPictureAutomaticallyFromInline = true
+            self.controller = controller
+        }
+
+        if lastCaption.isEmpty {
+            show("Live Arabic captions")
+        }
+        controller?.startPictureInPicture()
+    }
+
+    func stop() {
+        controller?.stopPictureInPicture()
+        isActive = false
+    }
+
+    func show(_ text: String) {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, trimmed != lastCaption else { return }
+        lastCaption = trimmed
+        guard let pixelBuffer = CaptionFrameRenderer.pixelBuffer(text: trimmed) else {
+            lastError = "Could not render the caption frame."
+            return
+        }
+        enqueue(pixelBuffer)
+    }
+
+    private func enqueue(_ pixelBuffer: CVPixelBuffer) {
+        var formatDescription: CMVideoFormatDescription?
+        CMVideoFormatDescriptionCreateForImageBuffer(allocator: kCFAllocatorDefault,
+                                                     imageBuffer: pixelBuffer,
+                                                     formatDescriptionOut: &formatDescription)
+        guard let formatDescription else { return }
+
+        var timing = CMSampleTimingInfo(duration: CMTime(value: 1, timescale: 30),
+                                        presentationTimeStamp: CMClockGetTime(CMClockGetHostTimeClock()),
+                                        decodeTimeStamp: .invalid)
+        var sampleBuffer: CMSampleBuffer?
+        CMSampleBufferCreateReadyWithImageBuffer(allocator: kCFAllocatorDefault,
+                                                 imageBuffer: pixelBuffer,
+                                                 formatDescription: formatDescription,
+                                                 sampleTiming: &timing,
+                                                 sampleBufferOut: &sampleBuffer)
+        guard let sampleBuffer else { return }
+
+        if displayLayer.status == .failed {
+            displayLayer.flush()
+        }
+        displayLayer.enqueue(sampleBuffer)
+    }
+
+    private func configureAudioSession() {
+        let session = AVAudioSession.sharedInstance()
+        do {
+            try session.setCategory(.playback, mode: .moviePlayback, options: [.mixWithOthers])
+            try session.setActive(true)
+        } catch {
+            lastError = "Audio session for Picture in Picture failed: \(error.localizedDescription)"
+        }
+    }
+
+    private func setupTimebaseIfNeeded() {
+        guard timebase == nil else { return }
+        var created: CMTimebase?
+        CMTimebaseCreateWithSourceClock(allocator: kCFAllocatorDefault,
+                                        sourceClock: CMClockGetHostTimeClock(),
+                                        timebaseOut: &created)
+        guard let created else { return }
+        CMTimebaseSetTime(created, time: .zero)
+        CMTimebaseSetRate(created, rate: 1)
+        displayLayer.controlTimebase = created
+        timebase = created
+    }
+}
+
+extension PiPManager: AVPictureInPictureControllerDelegate {
+    func pictureInPictureControllerDidStartPictureInPicture(_ pictureInPictureController: AVPictureInPictureController) {
+        isActive = true
+    }
+
+    func pictureInPictureControllerDidStopPictureInPicture(_ pictureInPictureController: AVPictureInPictureController) {
+        isActive = false
+    }
+
+    func pictureInPictureController(_ pictureInPictureController: AVPictureInPictureController,
+                                    failedToStartPictureInPictureWithError error: Error) {
+        isActive = false
+        lastError = error.localizedDescription
+    }
+}
+
+extension PiPManager: AVPictureInPictureSampleBufferPlaybackDelegate {
+    func pictureInPictureController(_ pictureInPictureController: AVPictureInPictureController,
+                                    setPlaying playing: Bool) {
+        isPaused = !playing
+    }
+
+    func pictureInPictureControllerTimeRangeForPlayback(_ pictureInPictureController: AVPictureInPictureController) -> CMTimeRange {
+        CMTimeRange(start: .negativeInfinity, duration: .positiveInfinity)
+    }
+
+    func pictureInPictureControllerIsPlaybackPaused(_ pictureInPictureController: AVPictureInPictureController) -> Bool {
+        isPaused
+    }
+
+    func pictureInPictureController(_ pictureInPictureController: AVPictureInPictureController,
+                                    didTransitionToRenderSize newRenderSize: CMVideoDimensions) {}
+
+    func pictureInPictureController(_ pictureInPictureController: AVPictureInPictureController,
+                                    skipByInterval skipInterval: CMTime,
+                                    completion completionHandler: @escaping () -> Void) {
+        completionHandler()
+    }
+}

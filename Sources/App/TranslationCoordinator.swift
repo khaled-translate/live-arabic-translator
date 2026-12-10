@@ -1,0 +1,74 @@
+import Foundation
+import SwiftUI
+import Translation
+
+/// On-device translation with Apple's Translation framework, then a light Levantine pass.
+@MainActor
+final class TranslationCoordinator: ObservableObject {
+    struct PendingTranslation {
+        let id = UUID()
+        let text: String
+        let completion: (String) -> Void
+        let failure: (String) -> Void
+    }
+
+    @Published private(set) var configuration: TranslationSession.Configuration?
+    @Published private(set) var availabilityText = "Arabic translation status not checked yet"
+    @Published private(set) var pendingCount = 0
+
+    private var queue: [PendingTranslation] = []
+    private var prepared = false
+
+    private var sourceLanguage: Locale.Language { Locale.Language(identifier: SharedConfig.defaultSourceLanguage) }
+    private var targetLanguage: Locale.Language { Locale.Language(identifier: SharedConfig.targetLanguage) }
+
+    func requestTranslation(of text: String,
+                            completion: @escaping (String) -> Void,
+                            failure: @escaping (String) -> Void) {
+        queue.append(PendingTranslation(text: text, completion: completion, failure: failure))
+        pendingCount = queue.count
+        if configuration == nil {
+            configuration = TranslationSession.Configuration(source: sourceLanguage, target: targetLanguage)
+        } else {
+            configuration?.invalidate()
+        }
+    }
+
+    /// Driven by the SwiftUI `.translationTask` modifier on the root view.
+    func run(session: TranslationSession) async {
+        if !prepared {
+            do {
+                try await session.prepareTranslation()
+                prepared = true
+                availabilityText = "Arabic translation models ready"
+            } catch {
+                availabilityText = "Arabic translation models unavailable: \(error.localizedDescription)"
+            }
+        }
+
+        while !queue.isEmpty {
+            let pending = queue.removeFirst()
+            pendingCount = queue.count
+            do {
+                let response = try await session.translate(pending.text)
+                pending.completion(LevantineGlossary.apply(to: response.targetText))
+            } catch {
+                pending.failure(error.localizedDescription)
+            }
+        }
+    }
+
+    func refreshAvailability() async {
+        let status = await LanguageAvailability().status(from: sourceLanguage, to: targetLanguage)
+        switch status {
+        case .installed:
+            availabilityText = "Arabic translation installed on this device"
+        case .supported:
+            availabilityText = "Arabic translation supported (downloads on first use)"
+        case .unsupported:
+            availabilityText = "Arabic translation is not supported for this language pair"
+        @unknown default:
+            availabilityText = "Arabic translation status unknown"
+        }
+    }
+}

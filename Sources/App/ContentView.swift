@@ -1,0 +1,91 @@
+import SwiftUI
+
+struct ContentView: View {
+    @StateObject private var model = SessionViewModel()
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    HStack(spacing: 14) {
+                        BroadcastPickerView()
+                            .frame(width: 44, height: 44)
+                            .accessibilityIdentifier("broadcastPicker")
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Start system capture")
+                                .font(.headline)
+                            Text("Tap the button, pick Live Arabic Capture, then open the video app you want translated.")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    LabeledContent("Audio frames", value: "\(model.framesReceived)")
+                } header: {
+                    Text("Capture")
+                }
+
+                Section("On this iPhone") {
+                    LabeledContent("Speech permission", value: model.speechAuthorization)
+                    LabeledContent("On-device speech", value: model.onDeviceSpeech ? "Yes" : "No")
+                    LabeledContent("Arabic translation", value: model.translator.availabilityText)
+                }
+
+                Section {
+                    Toggle("Float captions over other apps", isOn: Binding(
+                        get: { model.pipActive },
+                        set: { _ in model.toggleFloatingCaptions() }
+                    ))
+                    .accessibilityIdentifier("pipToggle")
+                    if let error = model.pipError {
+                        Text(error)
+                            .font(.caption)
+                            .foregroundStyle(.red)
+                    }
+                } header: {
+                    Text("Floating captions")
+                } footer: {
+                    Text("Uses a Picture in Picture window, the only way iOS lets an app stay on top of Instagram, TikTok or YouTube.")
+                }
+
+                Section("Live captions") {
+                    if model.captions.isEmpty {
+                        Text("No captions yet.")
+                            .foregroundStyle(.secondary)
+                    } else {
+                        ForEach(model.captions.reversed()) { caption in
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text(caption.arabic.isEmpty ? "..." : caption.arabic)
+                                    .font(.title3)
+                                    .environment(\.layoutDirection, .rightToLeft)
+                                Text(caption.source)
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                            .padding(.vertical, 2)
+                        }
+                    }
+                }
+
+                Section("Activity") {
+                    if model.statusLines.isEmpty {
+                        Text("Nothing yet.")
+                            .foregroundStyle(.secondary)
+                    } else {
+                        ForEach(Array(model.statusLines.enumerated()), id: \.offset) { _, line in
+                            Text(line)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            }
+            .navigationTitle("Live Arabic")
+        }
+        .translationTask(model.translator.configuration) { session in
+            await model.translator.run(session: session)
+        }
+        .task {
+            await model.prepare()
+        }
+    }
+}

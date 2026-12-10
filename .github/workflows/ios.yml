@@ -1,0 +1,75 @@
+name: iOS build and simulator tests
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Toolchain
+        run: |
+          xcodebuild -version
+          xcrun simctl list devices available | head -40
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Pick a simulator
+        run: |
+          DEVICE=$(xcrun simctl list devices available | grep -m1 -E "iPhone 1[6-9]" | sed -E 's/.*\(([0-9A-Fa-f-]{36})\).*/\1/')
+          if [ -z "$DEVICE" ]; then
+            DEVICE=$(xcrun simctl list devices available | grep -m1 -E "iPhone" | sed -E 's/.*\(([0-9A-Fa-f-]{36})\).*/\1/')
+          fi
+          echo "SIM_UDID=$DEVICE" >> "$GITHUB_ENV"
+          echo "Using simulator $DEVICE"
+
+      - name: Build for simulator
+        run: |
+          set -o pipefail
+          xcodebuild build-for-testing \
+            -project LiveArabicTranslator.xcodeproj \
+            -scheme LiveArabicTranslator \
+            -destination "platform=iOS Simulator,id=$SIM_UDID" \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            2>&1 | tee build.log | tail -n 80
+
+      - name: Run unit and UI tests
+        run: |
+          set -o pipefail
+          xcodebuild test-without-building \
+            -project LiveArabicTranslator.xcodeproj \
+            -scheme LiveArabicTranslator \
+            -destination "platform=iOS Simulator,id=$SIM_UDID" \
+            -derivedDataPath build \
+            2>&1 | tee test.log | tail -n 80
+
+      - name: Publish logs to ci-log branch
+        if: always()
+        run: |
+          set -x
+          git config user.name "ci-bot"
+          git config user.email "ci-bot@users.noreply.github.com"
+          mkdir -p /tmp/ci
+          cp build.log /tmp/ci/build.log 2>/dev/null || echo "no build log" > /tmp/ci/build.log
+          cp test.log /tmp/ci/test.log 2>/dev/null || echo "no test log" > /tmp/ci/test.log
+          xcrun simctl list devices available > /tmp/ci/simulators.txt 2>&1 || true
+          git checkout --orphan ci-log-tmp
+          git rm -rf . > /dev/null
+          mkdir -p ci
+          cp /tmp/ci/* ci/
+          git add -A ci
+          git commit -m "CI log $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          git push -f origin ci-log-tmp:ci-log
