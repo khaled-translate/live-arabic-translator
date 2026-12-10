@@ -1,4 +1,5 @@
 import SwiftUI
+import Translation
 
 struct ContentView: View {
     @StateObject private var model = SessionViewModel()
@@ -24,11 +25,9 @@ struct ContentView: View {
                     Text("Capture")
                 }
 
-                Section("On this iPhone") {
-                    LabeledContent("Speech permission", value: model.speechAuthorization)
-                    LabeledContent("On-device speech", value: model.onDeviceSpeech ? "Yes" : "No")
-                    LabeledContent("Arabic translation", value: model.translator.availabilityText)
-                }
+                DeviceStatusSection(translator: model.translator,
+                                    speechAuthorization: model.speechAuthorization,
+                                    onDeviceSpeech: model.onDeviceSpeech)
 
                 Section {
                     Toggle("Float captions over other apps", isOn: Binding(
@@ -86,6 +85,20 @@ struct ContentView: View {
         }
         .task {
             await model.prepare()
+        }
+    }
+}
+
+private struct DeviceStatusSection: View {
+    @ObservedObject var translator: TranslationCoordinator
+    let speechAuthorization: String
+    let onDeviceSpeech: Bool
+
+    var body: some View {
+        Section("On this iPhone") {
+            LabeledContent("Speech permission", value: speechAuthorization)
+            LabeledContent("On-device speech", value: onDeviceSpeech ? "Yes" : "No")
+            LabeledContent("Arabic translation", value: translator.availabilityText)
         }
     }
 }

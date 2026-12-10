@@ -26,8 +26,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.khaledtranslate.livearabictranslator
         PRODUCT_NAME: LiveArabicTranslator
-        INFOPLIST_FILE: Sources/App/Info.plist
-        CODE_SIGN_ENTITLEMENTS: Sources/App/LiveArabicTranslator.entitlements
+        INFOPLIST_FILE: Config/App-Info.plist
+        CODE_SIGN_ENTITLEMENTS: Config/App.entitlements
         GENERATE_INFOPLIST_FILE: NO
         CURRENT_PROJECT_VERSION: 1
         MARKETING_VERSION: 0.1.0
@@ -45,8 +45,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.khaledtranslate.livearabictranslator.broadcast
         PRODUCT_NAME: BroadcastExtension
-        INFOPLIST_FILE: Sources/BroadcastExtension/Info.plist
-        CODE_SIGN_ENTITLEMENTS: Sources/BroadcastExtension/BroadcastExtension.entitlements
+        INFOPLIST_FILE: Config/Broadcast-Info.plist
+        CODE_SIGN_ENTITLEMENTS: Config/Broadcast.entitlements
         GENERATE_INFOPLIST_FILE: NO
         SKIP_INSTALL: YES
 

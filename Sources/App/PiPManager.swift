@@ -27,11 +27,8 @@ final class PiPManager: NSObject, ObservableObject {
     }
 
     func makeHostView() -> UIView {
-        let view = UIView()
+        let view = CaptionHostView(displayLayer: displayLayer)
         view.backgroundColor = .black
-        displayLayer.frame = view.bounds
-        displayLayer.autoresizingMask = [.layerWidthSizable, .layerHeightSizable]
-        view.layer.addSublayer(displayLayer)
         return view
     }
 
@@ -94,10 +91,11 @@ final class PiPManager: NSObject, ObservableObject {
                                                  sampleBufferOut: &sampleBuffer)
         guard let sampleBuffer else { return }
 
-        if displayLayer.status == .failed {
-            displayLayer.flush()
+        let renderer = displayLayer.sampleBufferRenderer
+        if renderer.status == .failed {
+            renderer.flush()
         }
-        displayLayer.enqueue(sampleBuffer)
+        renderer.enqueue(sampleBuffer)
     }
 
     private func configureAudioSession() {
@@ -161,5 +159,29 @@ extension PiPManager: AVPictureInPictureSampleBufferPlaybackDelegate {
                                     skipByInterval skipInterval: CMTime,
                                     completion completionHandler: @escaping () -> Void) {
         completionHandler()
+    }
+}
+
+/// Hosts the caption display layer and keeps it the same size as the view.
+final class CaptionHostView: UIView {
+    private let displayLayer: AVSampleBufferDisplayLayer
+
+    init(displayLayer: AVSampleBufferDisplayLayer) {
+        self.displayLayer = displayLayer
+        super.init(frame: .zero)
+        layer.addSublayer(displayLayer)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) is not used")
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        displayLayer.frame = bounds
+        CATransaction.commit()
     }
 }
