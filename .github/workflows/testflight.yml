@@ -1,5 +1,8 @@
 name: TestFlight upload
 
+permissions:
+  contents: write
+
 on:
   push:
     tags:
@@ -27,6 +30,7 @@ jobs:
           exec > >(tee /tmp/tf.log) 2>&1
           set -x
           set -euo pipefail
+          trap 'sleep 1; echo "::error::TestFlight step failed"; tail -n 20 /tmp/tf.log | sed "s/^/::error::/"; exit 1' ERR
           echo "secret lengths: b64=${#ASC_KEY_B64} keyid=${#ASC_KEY_ID} issuer=${#ASC_ISSUER_ID}"
           if [ "${#ASC_KEY_B64}" -lt 100 ]; then echo "::error::ASC_KEY_B64 secret is empty or too short"; exit 1; fi
 
