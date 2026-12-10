@@ -36,7 +36,7 @@ jobs:
           PROFILE_EXT_B64: ${{ secrets.PROFILE_EXT_B64 }}
         run: |
           exec > >(tee /tmp/tf.log) 2>&1
-          set -x
+          set +x
           set -euo pipefail
           trap 'sleep 1; echo "::error::signing import failed"; tail -n 20 /tmp/tf.log | sed "s/^/::error::/"; exit 1' ERR
           for v in SIGNING_P12_B64 SIGNING_P12_PASSWORD PROFILE_APP_B64 PROFILE_EXT_B64; do
@@ -48,6 +48,7 @@ jobs:
           security set-keychain-settings -lut 3600 "$KC"
           security unlock-keychain -p "$KC_PASS" "$KC"
           P12_PASS="$(printf '%s' "$SIGNING_P12_PASSWORD" | tr -d '\r\n')"
+          echo "::add-mask::$P12_PASS"
           echo "p12 password length: ${#P12_PASS}"
           printf '%s' "$SIGNING_P12_B64" | tr -d '\r\n ' | openssl base64 -d -A -out "$RUNNER_TEMP/signing.p12"
           echo "decoded p12 bytes: $(wc -c < "$RUNNER_TEMP/signing.p12")"
