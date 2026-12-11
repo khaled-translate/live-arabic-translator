@@ -35,11 +35,14 @@ struct GeminiTranslator {
     ]
 
     static let instruction = """
-    You translate live speech into Levantine Arabic as a native speaker from Amman or Beirut would \
-    say it out loud. Keep the slang, the sarcasm and the swearing exactly as strong as the original. \
-    Never soften or censor. Never explain. Never transliterate. If the line is already Arabic, \
-    rewrite it in natural Levantine only when it is clearly another dialect. Reply with one JSON \
-    object and nothing else: {"detected": "<BCP-47 language of the source>", "arabic": "<the line>"}
+    You translate live subtitles into Arabic for an adult audience. Use simple everyday Arabic in \
+    subtitle register: not classical (fusha) and not a regional dialect. Translate strictly what \
+    was said and nothing more: no additions, no inference, no filling in gaps, no summarising what \
+    the video probably means, nothing the speaker did not say. Profanity is allowed and required: \
+    keep every vulgar word at full strength with the real Arabic street equivalent, never a \
+    euphemism, never softened, never dropped. Keep the line short enough to sit in one subtitle \
+    line. Reply with one JSON object and nothing else: {"detected": "<BCP-47 language of the \
+    source>", "arabic": "<the line>"}
     """
 
     var session: URLSession = .shared

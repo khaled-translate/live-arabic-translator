@@ -34,8 +34,20 @@ final class GeminiTranslatorTests: XCTestCase {
         XCTAssertFalse(GeminiTranslator.isModelGone("HTTP 429 from gemini-3.5-flash-lite: quota"))
     }
 
-    func testInstructionForbidsSoftening() {
-        XCTAssertTrue(GeminiTranslator.instruction.contains("Never soften or censor"))
-        XCTAssertTrue(GeminiTranslator.instruction.contains("Levantine"))
+    func testInstructionAsksForEverydayArabicWithoutDialect() {
+        XCTAssertTrue(GeminiTranslator.instruction.contains("simple everyday Arabic"))
+        XCTAssertTrue(GeminiTranslator.instruction.contains("not a regional dialect"))
+        XCTAssertTrue(GeminiTranslator.instruction.contains("not classical"))
+    }
+
+    func testInstructionForbidsSofteningAndEuphemism() {
+        XCTAssertTrue(GeminiTranslator.instruction.contains("Profanity is allowed and required"))
+        XCTAssertTrue(GeminiTranslator.instruction.contains("never a euphemism"))
+        XCTAssertTrue(GeminiTranslator.instruction.contains("never softened"))
+    }
+
+    func testInstructionForbidsAddingToWhatWasSaid() {
+        XCTAssertTrue(GeminiTranslator.instruction.contains("no additions, no inference"))
+        XCTAssertTrue(GeminiTranslator.instruction.contains("nothing the speaker did not say"))
     }
 }
