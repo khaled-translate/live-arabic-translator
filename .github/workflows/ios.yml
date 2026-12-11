@@ -8,9 +8,13 @@ on:
 permissions:
   contents: write
 
+# Tests run on macos-26: the iOS 27 simulator on the xcode-27 image cannot initialize the
+# speech recognizer at all (kLSRErrorDomain 300), so every speech assertion fails there even
+# though the app is fine. The device builds (compile check and TestFlight) use xcode-27, which
+# is the only image with the iOS 27 SDK ScreenCaptureKit needs.
 jobs:
   build:
-    runs-on: xcode-27
+    runs-on: macos-26
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
