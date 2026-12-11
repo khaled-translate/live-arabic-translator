@@ -658,7 +658,7 @@ final class SessionViewModel: ObservableObject {
         switch audioSource {
         case .microphone: return "No sound has reached the microphone. Turn the volume up and play the video."
         case .screen: return "No audio has arrived from screen capture. Start it from Control Center and pick the app."
-        case .broadcast: return "No audio has arrived on the ring (\(ringNumbers)). Start the broadcast from Control Center and choose Live Arabic Capture."
+        case .broadcast: return "No audio has arrived on the ring (\(ringStateLine)). Start the broadcast from Control Center and choose Live Arabic Capture."
         }
     }
 
