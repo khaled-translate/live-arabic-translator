@@ -75,7 +75,7 @@ final class SessionViewModel: ObservableObject {
     private func startRingReader() {
         guard ringReader == nil else { return }
         guard let reader = AudioRingReader() else {
-            log("broadcast ring: not available yet (the App Group is not in this build)")
+            log("broadcast ring: no ring file yet; it appears the first time a broadcast starts")
             return
         }
         reader.skipToLatest()
