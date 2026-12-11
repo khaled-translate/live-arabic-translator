@@ -156,6 +156,11 @@ final class SpeechTranscriber {
             return "session kept at \(session.category.rawValue) for the capture test"
         }
         let before = session.category.rawValue
+        if before == AVAudioSession.Category.playAndRecord.rawValue {
+            // Already ours: re-activating the session can interrupt a running broadcast, which is
+            // what happened when the recogniser restarted mid-broadcast.
+            return "session kept at \(before), not re-activated"
+        }
         do {
             try session.setCategory(.playAndRecord, mode: .default, options: [.mixWithOthers, .defaultToSpeaker])
             try session.setActive(true)

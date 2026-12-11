@@ -46,6 +46,7 @@ final class SessionViewModel: ObservableObject {
     private var firstPartialLogged = false
     private var recognizerStalls = 0
     private var lastHandedCount = 0
+    private let stallPolicy = RecognizerStallPolicy()
 
     enum AudioSource: String, CaseIterable, Identifiable {
         case microphone
@@ -320,6 +321,7 @@ final class SessionViewModel: ObservableObject {
                 try? await Task.sleep(nanoseconds: 1_500_000_000)
                 guard let self, self.isRunning else { return }
                 self.updateAudioNotice()
+                self.pip.keepAlive()
                 self.statsTick += 1
                 if self.statsTick % 3 == 0 {
                     let stats = self.server.takeStats()
@@ -340,12 +342,18 @@ final class SessionViewModel: ObservableObject {
     /// freeze the field logs show: handed keeps climbing while partials sit at 28 or 31 forever.
     /// An existing partial count must never block the restart, and it must work for either source.
     private func restartStalledRecognizer(handedDelta: Int) {
-        guard isRunning, recognizerStalls < 6 else { return }
-        guard handedDelta > 0 else { return }
-        guard transcriber.secondsSinceLastPartial > 6 else { return }
+        guard isRunning else { return }
+        let age = transcriber.secondsSinceLastPartial
+        guard stallPolicy.shouldRestart(buffersHandedOver: handedDelta,
+                                        secondsSinceLastResult: age,
+                                        attempts: recognizerStalls) else {
+            if handedDelta > 0, age > stallPolicy.threshold, recognizerStalls >= stallPolicy.maxRestarts {
+                log("speech: still no result after \(recognizerStalls) restarts; leaving the recogniser alone")
+            }
+            return
+        }
         recognizerStalls += 1
-        let age = Int(transcriber.secondsSinceLastPartial)
-        log("speech: \(handedDelta) buffers handed over on \(audioSource.title) but no result for \(age)s (partials \(transcriber.partialCount)), restarting recognition (attempt \(recognizerStalls))")
+        log("speech: \(handedDelta) buffers handed over on \(audioSource.title) but no result for \(Int(age))s (partials \(transcriber.partialCount)), restarting recognition (attempt \(recognizerStalls))")
         if recognizerStalls >= 2, transcriber.preferOnDevice {
             transcriber.preferOnDevice = false
             log("speech: on-device recognition is not answering, switching to the server recogniser")
@@ -353,6 +361,10 @@ final class SessionViewModel: ObservableObject {
         do {
             try transcriber.start()
             lastHandedCount = 0
+            // The restart cancels whatever translation was in flight, so the session that served
+            // it has to be recreated or the next utterance has nothing to translate in.
+            translator.resetSession()
+            log("speech: recognition restarted and the translation session was recreated")
         } catch {
             log("speech restart failed: \(error.localizedDescription)")
         }
@@ -527,7 +539,11 @@ final class SessionViewModel: ObservableObject {
         translator.requestTranslation(of: toTranslate) { [weak self] arabic in
             Task { @MainActor in self?.updateCaption(id: id, arabic: arabic) }
         } failure: { [weak self] message in
-            Task { @MainActor in self?.updateCaption(id: id, arabic: "خطأ: \(message)") }
+            Task { @MainActor in
+                self?.log("translation failure: \(message)")
+                // Never render a raw system error in the middle of the captions.
+                self?.updateCaption(id: id, arabic: "الترجمة ما زبطت هالمرة")
+            }
         }
     }
 

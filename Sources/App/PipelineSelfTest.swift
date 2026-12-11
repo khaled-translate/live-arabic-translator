@@ -85,6 +85,68 @@ final class PipelineSelfTest: ObservableObject {
             await translate(transcript)
         }
 
+        await restartScenario()
+    }
+
+    /// The field failure, reproduced: buffers keep arriving but the recogniser stops answering.
+    /// This proves the stall policy fires, that the restart recovers, and that the next utterance
+    /// still reaches a caption.
+    private func restartScenario() async {
+        log("restart scenario start")
+        let policy = RecognizerStallPolicy()
+        let silence = AudioFrame(sampleRate: 16_000, samples: [Float](repeating: 0, count: 3_200))
+        var handed = 0
+        var attempts = 0
+        var fired = false
+        do { try transcriber.start() } catch {
+            log("restart scenario: could not start the recogniser: \(error.localizedDescription)")
+            return
+        }
+        let silenceDeadline = Date().addingTimeInterval(14)
+        while Date() < silenceDeadline {
+            transcriber.append(silence)
+            handed += 1
+            try? await Task.sleep(nanoseconds: 200_000_000)
+            let age = transcriber.secondsSinceLastPartial
+            if policy.shouldRestart(buffersHandedOver: handed,
+                                    secondsSinceLastResult: age,
+                                    attempts: attempts) {
+                attempts += 1
+                fired = true
+                log(String(format: "restart fired: %d buffers handed over, no result for %.1fs", handed, age))
+                break
+            }
+        }
+        guard fired else {
+            log("restart scenario: the policy did not fire (no result for \(String(format: "%.1f", transcriber.secondsSinceLastPartial))s after \(handed) buffers)")
+            return
+        }
+        do { try transcriber.start() } catch {
+            log("restart scenario: restart failed: \(error.localizedDescription)")
+            return
+        }
+        log("restart scenario: recogniser restarted")
+
+        let secondText = "Please buy some bread and milk on the way home."
+        let secondClip = await SpeechClipSynthesizer().synthesize(text: secondText)
+        guard !secondClip.isEmpty else {
+            log("restart scenario: the device produced no second clip")
+            return
+        }
+        finalText = ""
+        partialText = ""
+        let client = AudioChunkSender()
+        client.start()
+        _ = await wait(until: { client.isReady }, seconds: 5)
+        for frame in secondClip {
+            client.send(frame)
+            try? await Task.sleep(nanoseconds: 5_000_000)
+        }
+        transcriber.finishAudio()
+        _ = await wait(until: { !self.finalText.isEmpty }, seconds: 40)
+        client.stop()
+        let after = finalText.isEmpty ? partialText : finalText
+        log("restart transcript: \(after.isEmpty ? "(nothing recognized)" : after)")
     }
 
     private func translate(_ text: String) async {

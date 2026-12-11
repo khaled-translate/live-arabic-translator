@@ -158,11 +158,34 @@ final class TranslationCoordinator: ObservableObject {
                 let restored = ProfanityMap.shared.restore(output, tokens: pending.tokens)
                 pending.completion(LevantineGlossary.apply(to: restored))
             } catch {
+                if isCancellation(error) {
+                    note("translation cancelled, line put back for the next session")
+                    queue.insert(pending, at: 0)
+                    pendingCount = queue.count
+                    return
+                }
                 let detail = describe(error)
                 note("translation failed: \(detail)")
                 pending.failure(detail)
             }
         }
+    }
+
+    /// Recreates the session configuration. Called after a recogniser restart, because the restart
+    /// cancels the in-flight translation task and leaves the session unusable for the next line.
+    func resetSession() {
+        prepared = false
+        configuration = TranslationSession.Configuration(source: sourceLanguage, target: targetLanguage)
+    }
+
+    /// A cancelled task is expected teardown when the recogniser restarts or a new line arrives.
+    /// It is never something the user should see as a translation failure.
+    private func isCancellation(_ error: Error) -> Bool {
+        if error is CancellationError { return true }
+        let ns = error as NSError
+        if ns.domain == "Swift.CancellationError" { return true }
+        if ns.domain == NSURLErrorDomain, ns.code == NSURLErrorCancelled { return true }
+        return false
     }
 
     private func failAllPending(_ reason: String) {

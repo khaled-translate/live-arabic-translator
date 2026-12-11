@@ -50,5 +50,20 @@ final class PipelineSelfTestUITests: XCTestCase {
         // translation models are not installed, so this asserts the step ran and explained itself.
         XCTAssertTrue(lines.contains { $0.hasPrefix("arabic:") || $0.hasPrefix("translation unavailable:") },
                       "the translation step neither produced Arabic nor reported a reason")
+
+        // The stall path: the policy must fire on buffers without results, the restart must
+        // recover, and a caption must still come out of the next utterance.
+        XCTAssertTrue(lines.contains { $0.hasPrefix("restart fired:") },
+                      "the stall policy never fired while buffers were being handed over")
+        XCTAssertTrue(lines.contains { $0.hasPrefix("restart scenario: recogniser restarted") },
+                      "the recogniser was not restarted after the stall")
+        if let after = lines.first(where: { $0.hasPrefix("restart transcript:") })?.lowercased() {
+            XCTAssertTrue(after.contains("bread") || after.contains("milk") || after.contains("home"),
+                          "nothing was recognised after the restart: \(after)")
+        } else {
+            XCTFail("no line reported a transcript after the restart")
+        }
+        XCTAssertFalse(lines.contains { $0.contains("CancellationError") },
+                       "a cancellation error reached the log or a caption")
     }
 }

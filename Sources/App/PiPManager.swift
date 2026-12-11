@@ -19,6 +19,7 @@ final class PiPManager: NSObject, ObservableObject {
     private var timebase: CMTimebase?
     private var isPaused = false
     private var lastCaption = ""
+    private var lastPixelBuffer: CVPixelBuffer?
 
     override init() {
         super.init()
@@ -90,6 +91,13 @@ final class PiPManager: NSObject, ObservableObject {
         lastCaption = ""
     }
 
+    /// Re-enqueues the last frame. A Picture in Picture window with no frames for a long stretch
+    /// can be stopped by the system, which is what "Floating window stopped" was after a restart.
+    func keepAlive() {
+        guard isActive, !lastCaption.isEmpty, let buffer = lastPixelBuffer else { return }
+        enqueue(buffer)
+    }
+
     func show(_ text: String) {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, trimmed != lastCaption else { return }
@@ -98,6 +106,7 @@ final class PiPManager: NSObject, ObservableObject {
             lastError = "Could not render the caption frame."
             return
         }
+        lastPixelBuffer = pixelBuffer
         enqueue(pixelBuffer)
     }
 
