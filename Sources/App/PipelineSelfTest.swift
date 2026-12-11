@@ -23,6 +23,7 @@ final class PipelineSelfTest: ObservableObject {
     func run() async {
         translator.allowModelDownload = false
         log("pipeline self test start")
+        log("default audio source: \(SessionViewModel.defaultAudioSource.rawValue)")
         await runPipeline()
         await reportLanguages()
         finished = true

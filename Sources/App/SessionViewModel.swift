@@ -20,7 +20,9 @@ final class SessionViewModel: ObservableObject {
     /// The capture source is decided once when the session starts. Only an explicit tap in the
     /// picker changes it, and a change that arrives too soon after the last one is refused, so a
     /// re-rendering view can never flip the source out from under the recogniser mid-session.
-    @Published private(set) var audioSource: AudioSource = .microphone
+    @Published private(set) var audioSource: AudioSource = SessionViewModel.defaultAudioSource
+    /// Live capture-extension connections, so the screen can say whether a broadcast is attached.
+    @Published private(set) var broadcastConnections = 0
     private var lastSourceChangeAt = Date.distantPast
 
     let translator = TranslationCoordinator()
@@ -48,15 +50,19 @@ final class SessionViewModel: ObservableObject {
     private var lastHandedCount = 0
     private let stallPolicy = RecognizerStallPolicy()
 
+    /// Broadcast app audio is the product; the microphone is the fallback for apps that cannot be
+    /// broadcast or when the user does not want to start system capture.
+    static let defaultAudioSource: AudioSource = .broadcast
+
     enum AudioSource: String, CaseIterable, Identifiable {
-        case microphone
         case broadcast
+        case microphone
 
         var id: String { rawValue }
         var title: String {
             switch self {
-            case .microphone: return "Microphone"
             case .broadcast: return "Broadcast (app audio)"
+            case .microphone: return "Microphone (fallback)"
             }
         }
     }
@@ -335,6 +341,7 @@ final class SessionViewModel: ObservableObject {
                 try? await Task.sleep(nanoseconds: 1_500_000_000)
                 guard let self, self.isRunning else { return }
                 self.updateAudioNotice()
+                self.broadcastConnections = self.server.connectionCount
                 self.pip.keepAlive()
                 self.statsTick += 1
                 if self.statsTick % 3 == 0 {

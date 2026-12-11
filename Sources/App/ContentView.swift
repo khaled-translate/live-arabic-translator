@@ -20,9 +20,17 @@ struct ContentView: View {
                                 .foregroundStyle(.secondary)
                         }
                     }
+                    if model.audioSource == .broadcast {
+                        Text(model.broadcastConnections == 0
+                             ? "البث مش واصل. اضغط الزر فوق وشغّل البث من مركز التحكم"
+                             : "البث واصل وشغال")
+                            .font(.callout)
+                            .foregroundStyle(model.broadcastConnections == 0 ? .orange : .green)
+                            .accessibilityIdentifier("broadcastState")
+                    }
                     LabeledContent("Audio frames", value: "\(model.framesReceived)")
                 } header: {
-                    Text("Capture")
+                    Text("Capture (broadcast is the primary source)")
                 }
 
                 Section {
