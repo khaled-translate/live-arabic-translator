@@ -49,7 +49,7 @@ struct ContentView: View {
                         get: { model.audioSource },
                         set: { model.setAudioSource($0, reason: "picker") }
                     )) {
-                        ForEach(SessionViewModel.AudioSource.allCases) { source in
+                        ForEach(SessionViewModel.AudioSource.captureSources) { source in
                             Text(source.title).tag(source)
                         }
                     }

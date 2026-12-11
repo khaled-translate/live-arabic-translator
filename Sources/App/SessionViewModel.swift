@@ -91,10 +91,14 @@ final class SessionViewModel: ObservableObject {
         var title: String {
             switch self {
             case .screen: return "Screen capture (app audio)"
-            case .broadcast: return "Broadcast (app audio, older iOS)"
+            case .broadcast: return "Broadcast (not in this build)"
             case .microphone: return "Microphone (fallback)"
             }
         }
+
+        /// The sources this build can actually offer. The broadcast extension is gone, so the
+        /// ReplayKit option is not shown: choosing it would wait for a socket nothing fills.
+        static var captureSources: [AudioSource] { [.screen, .microphone] }
     }
 
     init() {
