@@ -17,26 +17,26 @@ final class SampleHandler: RPBroadcastSampleHandler {
                                              interleaved: false)
 
     override func broadcastStarted(withSetupInfo setupInfo: [String: NSObject]?) {
-        FileLog.write("ext: broadcastStarted")
-        if let group = FileLog.groupURL() {
-            FileLog.write("ext: group log at \(group.path)")
-        } else {
-            FileLog.write("ext: group container NOT available, no shared log and no ring")
-        }
-        // A nil writer means the App Group container was not available to the extension.
+        appendLog("broadcastStarted")
         writer = AudioRingWriter()
-        FileLog.write("ext: ring writer \(writer == nil ? "FAILED to open the ring" : "opened the ring")")
+        appendLog("ring writer \(writer == nil ? "FAILED" : "opened")")
     }
 
     private var bufferCount = 0
     private var loggedFirstAudio = false
 
-    private func name(of type: RPSampleBufferType) -> String {
-        switch type {
-        case .video: return "video"
-        case .audioApp: return "audioApp"
-        case .audioMic: return "audioMic"
-        @unknown default: return "unknown(\(type.rawValue))"
+    /// One line into the shared container. The extension cannot log anywhere else and the app
+    /// cannot see inside it, so this file is the only place the two can meet.
+    private func appendLog(_ text: String) {
+        guard let container = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: SharedConfig.appGroupID) else { return }
+        let url = container.appendingPathComponent("lat-log.txt")
+        guard let data = "\(Date().timeIntervalSince1970) ext: \(text)\n".data(using: .utf8) else { return }
+        if let handle = try? FileHandle(forWritingTo: url) {
+            handle.seekToEndOfFile()
+            handle.write(data)
+            try? handle.close()
+        } else {
+            try? data.write(to: url)
         }
     }
 
@@ -45,7 +45,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
     override func broadcastResumed() {}
 
     override func broadcastFinished() {
-        FileLog.write("ext: broadcastFinished after \(bufferCount) buffers")
+        appendLog("broadcastFinished after \(bufferCount) buffers")
         converter = nil
         writer = nil
     }
@@ -53,44 +53,18 @@ final class SampleHandler: RPBroadcastSampleHandler {
     override func processSampleBuffer(_ sampleBuffer: CMSampleBuffer, with sampleBufferType: RPSampleBufferType) {
         // Count before every guard: a buffer that arrives and then fails to convert must not look
         // the same as a buffer that never arrived.
-        bufferCount += 1
         writer?.noteBuffer(isAppAudio: sampleBufferType == .audioApp)
-        if bufferCount == 1 || bufferCount % 50 == 0 {
-            FileLog.write("ext: buffer #\(bufferCount) type=\(name(of: sampleBufferType))")
-        }
-        if !loggedFirstAudio, sampleBufferType == .audioApp,
-           let description = CMSampleBufferGetFormatDescription(sampleBuffer),
-           let stream = CMAudioFormatDescriptionGetStreamBasicDescription(description) {
-            loggedFirstAudio = true
-            FileLog.write("ext: first app audio format \(PCMExtractor.describe(stream.pointee))")
-        }
-        guard sampleBufferType == .audioApp, let writer, let targetFormat else {
-            if sampleBufferType == .audioApp, writer == nil {
-                FileLog.write("ext: app audio arrived but the ring writer is nil")
-            }
-            return
-        }
+        guard sampleBufferType == .audioApp, let writer, let targetFormat else { return }
         // The app-side extractor already understands every format ReplayKit hands out (16 and 32
         // bit integers, float, planar or interleaved) and is covered by its own tests.
-        let extracted = PCMExtractor.convert(sampleBuffer)
-        guard case .success(let audio) = extracted, !audio.samples.isEmpty else {
-            if case .failure(let failure) = extracted {
-                FileLog.write("ext: could not read an app audio buffer: \(failure.description)")
-            }
-            return
-        }
+        guard case .success(let audio) = PCMExtractor.convert(sampleBuffer), !audio.samples.isEmpty else { return }
 
         let resampled = resample(audio.samples, from: audio.sampleRate, to: targetFormat)
-        guard !resampled.isEmpty else {
-            if bufferCount % 50 == 0 {
-                FileLog.write("ext: resample produced nothing from \(audio.samples.count) samples at \(Int(audio.sampleRate))Hz")
-            }
-            return
-        }
+        guard !resampled.isEmpty else { return }
         resampled.withUnsafeBufferPointer { writer.write($0) }
         writer.noteFrames(resampled.count)
         if bufferCount % 50 == 0 {
-            FileLog.write("ext: wrote \(resampled.count) frames at \(Int(audio.sampleRate))Hz in, ring frames now \(writer.framesWritten)")
+            appendLog("wrote \(resampled.count) frames at \(Int(audio.sampleRate))Hz, ring frames \(writer.framesWritten)")
         }
     }
 

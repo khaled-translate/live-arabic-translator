@@ -87,25 +87,12 @@ final class SessionViewModel: ObservableObject {
                 try? await Task.sleep(nanoseconds: 120_000_000)
                 guard let self else { return }
                 let samples = reader.readNew()
-                self.logRead(reader: reader, samples: samples.count)
                 if !samples.isEmpty {
                     let frame = AudioFrame(sampleRate: AudioRing.sampleRate, samples: samples)
                     await MainActor.run { self.handle(frame: frame, from: .broadcast) }
                 }
             }
         }
-    }
-
-    private var readLogTick = 0
-
-    /// The reading side of the ring, written to the file log so a laptop can show what the app
-    /// asked for and what it got, not only what the screen chose to display.
-    private func logRead(reader: AudioRingReader, samples: Int) {
-        readLogTick += 1
-        guard readLogTick % 15 == 0 || samples > 0 else { return }
-        let age = reader.secondsSinceLastWrite
-        let since = age.isFinite ? String(format: "%.1fs", age) : "never"
-        FileLog.write("app read: \(samples) samples, ring write \(reader.write), read \(reader.readPosition), buffers \(reader.buffers), frames \(reader.frames), last write \(since)")
     }
 
     private func stopRingReader() {
@@ -336,8 +323,8 @@ final class SessionViewModel: ObservableObject {
                 // The extension writes into the shared ring, so the app only has to read it, and a
                 // playback session keeps the app alive long enough to do that in the background.
                 log("audio session: \(transcriber.holdPlaybackSession())")
-                if let documents = FileLog.documentsURL() {
-                    log("log file: \(documents.path) (also copied from the app group container)")
+                if let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first {
+                    log("log file: \(documents.appendingPathComponent("lat-log.txt").path)")
                 }
                 if let container = AudioRing.containerURL() {
                     log("app group container: \(container.path)")
@@ -499,8 +486,7 @@ final class SessionViewModel: ObservableObject {
                 guard let self, self.isRunning else { return }
                 self.updateAudioNotice()
                 self.checkRingAttachment()
-                FileLog.mirrorGroupLogToDocuments()
-                FileLog.trimIfNeeded()
+                self.copySharedLogToDocuments()
                 if self.audioSource == .screen { self.screenCaptureLine = self.screenAudio.stateLine }
                 self.pip.keepAlive()
                 self.statsTick += 1
@@ -787,8 +773,39 @@ final class SessionViewModel: ObservableObject {
         pipActive = pip.isActive
     }
 
+    /// The app's half of the shared log: the same line goes to the App Group file the extension
+    /// writes, and to this app's Documents folder, which a laptop can read.
+    private func appendLog(_ text: String) {
+        guard let data = "\(Date().timeIntervalSince1970) app: \(text)\n".data(using: .utf8) else { return }
+        var urls: [URL] = []
+        if let container = AudioRing.containerURL() { urls.append(container.appendingPathComponent("lat-log.txt")) }
+        if let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first {
+            urls.append(documents.appendingPathComponent("lat-log.txt"))
+        }
+        for url in urls {
+            if let handle = try? FileHandle(forWritingTo: url) {
+                handle.seekToEndOfFile()
+                handle.write(data)
+                try? handle.close()
+            } else {
+                try? data.write(to: url)
+            }
+        }
+    }
+
+    /// The extension writes only into the group container, so copy that file into Documents
+    /// whenever it has grown.
+    private func copySharedLogToDocuments() {
+        guard let container = AudioRing.containerURL(),
+              let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else { return }
+        let source = container.appendingPathComponent("lat-log.txt")
+        let target = documents.appendingPathComponent("lat-log-ext.txt")
+        guard let data = try? Data(contentsOf: source) else { return }
+        try? data.write(to: target)
+    }
+
     private func log(_ message: String) {
-        FileLog.write("app: \(message)")
+        appendLog(message)
         statusLines.append(message)
         if statusLines.count > 30 {
             statusLines.removeFirst(statusLines.count - 30)
