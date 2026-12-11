@@ -67,6 +67,9 @@ final class SessionViewModel: ObservableObject {
 
     /// The broadcast path: the extension writes into the shared ring and this reads it out.
     private var ringReader: AudioRingReader?
+    /// Peak of the ring audio since the last watchdog tick, so the silence check reads the audio
+    /// we actually have instead of the dead socket's counter.
+    private var ringPeakWindow: Float = 0
     /// Opened even when the app is not reading the ring, so the app can tell a live broadcast
     /// from a dead one without the user choosing anything.
     private var ringProbe: AudioRingReader?
@@ -101,6 +104,22 @@ final class SessionViewModel: ObservableObject {
         framesReceived += 1
         lastFrameAt = Date()
         lab.write(frame)
+        // What the ring actually contains, in numbers. "No speech detected" from the recogniser
+        // means silence reached it; this says whether the silence was already in the ring.
+        var peak: Float = 0
+        var lowest: Float = 0
+        var highest: Float = 0
+        for sample in frame.samples {
+            let magnitude = abs(sample)
+            if magnitude > peak { peak = magnitude }
+            if sample < lowest { lowest = sample }
+            if sample > highest { highest = sample }
+        }
+        ringPeakWindow = max(ringPeakWindow, peak)
+        if framesReceived <= 10 || framesReceived % 200 == 0 {
+            log(String(format: "ring audio: %d samples, min %.4f max %.4f peak %.4f",
+                       frame.samples.count, lowest, highest, peak))
+        }
         if framesReceived == 1 {
             log("First ring frame: \(frame.samples.count) samples at \(Int(frame.sampleRate))Hz")
             if !pip.isActive {
@@ -515,12 +534,12 @@ final class SessionViewModel: ObservableObject {
                 self.pip.keepAlive()
                 self.statsTick += 1
                 if self.statsTick % 3 == 0 {
-                    let stats = self.server.takeStats()
                     let mic = self.microphone.takeLevel()
                     let handed = self.transcriber.appendedFrames
                     let handedDelta = max(0, handed - self.lastHandedCount)
                     self.lastHandedCount = handed
-                    self.noteWindowPeak(stats.peak)
+                    self.noteWindowPeak(self.ringPeakWindow)
+                    self.ringPeakWindow = 0
                     self.log("\(self.ringStateLine) | mic: \(mic.buffers) buffers, peak \(String(format: "%.3f", mic.peak)) | source \(self.audioSource.title), session \(self.transcriber.sessionCategory) | speech: \(self.transcriber.appendedFrames) handed, \(self.transcriber.partialCount) partials, last result \(Int(self.transcriber.secondsSinceLastPartial))s ago, task \(self.transcriber.isRunning ? "running" : "stopped")")
                     self.restartStalledRecognizer(handedDelta: handedDelta)
                 }
@@ -585,7 +604,7 @@ final class SessionViewModel: ObservableObject {
               Date().timeIntervalSince(startedAt) > 10 else { return }
         sessionReleaseTried = true
         let note = transcriber.releaseSessionForCapture()
-        log("capture is silent: \(note)")
+        log("ring audio was silent for \(silentWindows) windows (peak under 0.001): \(note)")
     }
 
     /// Audio is flowing and the recogniser has said nothing. Before blaming the capture, feed the

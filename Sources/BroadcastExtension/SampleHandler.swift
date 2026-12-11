@@ -53,19 +53,40 @@ final class SampleHandler: RPBroadcastSampleHandler {
     override func processSampleBuffer(_ sampleBuffer: CMSampleBuffer, with sampleBufferType: RPSampleBufferType) {
         // Count before every guard: a buffer that arrives and then fails to convert must not look
         // the same as a buffer that never arrived.
+        bufferCount += 1
         writer?.noteBuffer(isAppAudio: sampleBufferType == .audioApp)
         guard sampleBufferType == .audioApp, let writer, let targetFormat else { return }
         // The app-side extractor already understands every format ReplayKit hands out (16 and 32
         // bit integers, float, planar or interleaved) and is covered by its own tests.
-        guard case .success(let audio) = PCMExtractor.convert(sampleBuffer), !audio.samples.isEmpty else { return }
+        let extracted = PCMExtractor.convert(sampleBuffer)
+        guard case .success(let audio) = extracted, !audio.samples.isEmpty else {
+            if case .failure(let failure) = extracted, bufferCount <= 10 {
+                appendLog("could not read a buffer: \(failure.description)")
+            }
+            return
+        }
 
         let resampled = resample(audio.samples, from: audio.sampleRate, to: targetFormat)
-        guard !resampled.isEmpty else { return }
+        guard !resampled.isEmpty else {
+            appendLog("resample produced nothing from \(audio.samples.count) samples at \(Int(audio.sampleRate))Hz")
+            return
+        }
+        // Where the silence is born: the buffer as ReplayKit handed it, and the same buffer after
+        // our conversion. Loud before and zero after means the converter did it.
+        var prePeak: Float = 0
+        for sample in audio.samples { prePeak = max(prePeak, abs(sample)) }
+        var postPeak: Float = 0
+        for sample in resampled { postPeak = max(postPeak, abs(sample)) }
+        if bufferCount <= 10 || bufferCount % 200 == 0 {
+            appendLog(String(format: "peak pre %.4f post %.4f (%d -> %d samples, in %.0fHz out %.0fHz)",
+                             prePeak, postPeak, audio.samples.count, resampled.count,
+                             audio.sampleRate, targetFormat.sampleRate))
+        }
+        if prePeak > 0.001, postPeak == 0 {
+            appendLog("conversion zeroed a buffer that was not silent")
+        }
         resampled.withUnsafeBufferPointer { writer.write($0) }
         writer.noteFrames(resampled.count)
-        if bufferCount % 50 == 0 {
-            appendLog("wrote \(resampled.count) frames at \(Int(audio.sampleRate))Hz, ring frames \(writer.framesWritten)")
-        }
     }
 
     /// One AVAudioConverter per input rate, reused for every buffer of that rate.
@@ -77,6 +98,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
         if converter == nil || converterInputRate != rate {
             converter = AVAudioConverter(from: inputFormat, to: target)
             converterInputRate = rate
+            appendLog("converter built \(Int(rate))Hz mono float32 -> \(Int(target.sampleRate))Hz mono float32, ok=\(converter != nil)")
         }
         guard let converter,
               let input = AVAudioPCMBuffer(pcmFormat: inputFormat, frameCapacity: AVAudioFrameCount(samples.count)),
