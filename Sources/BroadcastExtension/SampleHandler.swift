@@ -4,26 +4,20 @@ import ReplayKit
 
 /// The broadcast extension: a thin forwarder and nothing else.
 ///
-/// It converts the app audio to 16 kHz mono Float32 and copies it into the shared ring. It does no
-/// networking, keeps no per-buffer allocations, writes no logs and never decides anything: a
-/// socket to the app looked fine and delivered nothing, because iOS suspends the app while the
-/// user watches something else. The app reads the ring whenever it is running.
+/// It takes the app audio, turns it into 16 kHz mono Float32 and copies it into the shared ring.
+/// No networking, no logging, no decisions: a socket to the app looked fine and delivered nothing,
+/// because iOS suspends the app while the user watches something else. The app reads the ring.
 final class SampleHandler: RPBroadcastSampleHandler {
     private var writer: AudioRingWriter?
     private var converter: AVAudioConverter?
-    private var inputFormat: AVAudioFormat?
-    private var outputBuffer: AVAudioPCMBuffer?
-    private var scratch: UnsafeMutablePointer<Float>?
-    private static let outputFrames = 8_192
+    private var converterInputRate: Double = 0
+    private let targetFormat = AVAudioFormat(commonFormat: .pcmFormatFloat32,
+                                             sampleRate: AudioRing.sampleRate,
+                                             channels: 1,
+                                             interleaved: false)
 
     override func broadcastStarted(withSetupInfo setupInfo: [String: NSObject]?) {
         writer = AudioRingWriter()
-        guard let output = AVAudioFormat(commonFormat: .pcmFormatFloat32,
-                                         sampleRate: AudioRing.sampleRate,
-                                         channels: 1,
-                                         interleaved: false) else { return }
-        outputBuffer = AVAudioPCMBuffer(pcmFormat: output, frameCapacity: AVAudioFrameCount(SampleHandler.outputFrames))
-        scratch = UnsafeMutablePointer<Float>.allocate(capacity: SampleHandler.outputFrames)
     }
 
     override func broadcastPaused() {}
@@ -31,40 +25,53 @@ final class SampleHandler: RPBroadcastSampleHandler {
     override func broadcastResumed() {}
 
     override func broadcastFinished() {
-        scratch?.deallocate()
-        scratch = nil
-        outputBuffer = nil
         converter = nil
         writer = nil
     }
 
     override func processSampleBuffer(_ sampleBuffer: CMSampleBuffer, with sampleBufferType: RPSampleBufferType) {
-        guard sampleBufferType == .audioApp, let writer, let scratch else { return }
-        guard let description = CMSampleBufferGetFormatDescription(sampleBuffer),
-              let asbd = CMAudioFormatDescriptionGetStreamBasicDescription(description)?.pointee,
-              let input = AVAudioFormat(streamDescription: &asbd) else { return }
+        guard sampleBufferType == .audioApp, let writer, let targetFormat else { return }
+        // The app-side extractor already understands every format ReplayKit hands out (16 and 32
+        // bit integers, float, planar or interleaved) and is covered by its own tests.
+        guard case .success(let audio) = PCMExtractor.convert(sampleBuffer), !audio.samples.isEmpty else { return }
 
-        if converter == nil || inputFormat != input {
-            converter = AVAudioConverter(from: input, to: outputBuffer!.format)
-            inputFormat = input
+        let resampled = resample(audio.samples, from: audio.sampleRate, to: targetFormat)
+        guard !resampled.isEmpty else { return }
+        resampled.withUnsafeBufferPointer { writer.write($0) }
+    }
+
+    /// One AVAudioConverter per input rate, reused for every buffer of that rate.
+    private func resample(_ samples: [Float], from rate: Double, to target: AVAudioFormat) -> [Float] {
+        if rate == target.sampleRate { return samples }
+        guard let inputFormat = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: rate, channels: 1, interleaved: false) else {
+            return []
         }
-        guard let converter, let outputBuffer else { return }
-        outputBuffer.frameLength = 0
-
-        var consumed = false
+        if converter == nil || converterInputRate != rate {
+            converter = AVAudioConverter(from: inputFormat, to: target)
+            converterInputRate = rate
+        }
+        guard let converter,
+              let input = AVAudioPCMBuffer(pcmFormat: inputFormat, frameCapacity: AVAudioFrameCount(samples.count)),
+              let channel = input.floatChannelData?[0] else { return [] }
+        input.frameLength = AVAudioFrameCount(samples.count)
+        samples.withUnsafeBufferPointer { source in
+            guard let base = source.baseAddress else { return }
+            channel.update(from: base, count: samples.count)
+        }
+        let capacity = AVAudioFrameCount(Double(samples.count) * target.sampleRate / rate) + 64
+        guard let output = AVAudioPCMBuffer(pcmFormat: target, frameCapacity: capacity) else { return [] }
+        var fed = false
         var error: NSError?
-        let status = converter.convert(to: outputBuffer, error: &error) { _, outStatus in
-            if consumed {
-                outStatus.pointee = .noDataNow
+        converter.convert(to: output, error: &error) { _, status in
+            if fed {
+                status.pointee = .noDataNow
                 return nil
             }
-            consumed = true
-            outStatus.pointee = .haveData
-            return sampleBuffer
+            fed = true
+            status.pointee = .haveData
+            return input
         }
-        guard status != .error, outputBuffer.frameLength > 0,
-              let channel = outputBuffer.floatChannelData?[0] else { return }
-        let frames = Int(outputBuffer.frameLength)
-        writer.write(UnsafeBufferPointer(start: channel, count: frames))
+        guard error == nil, let channel = output.floatChannelData?[0], output.frameLength > 0 else { return [] }
+        return Array(UnsafeBufferPointer(start: channel, count: Int(output.frameLength)))
     }
 }
