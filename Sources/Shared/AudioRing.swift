@@ -56,12 +56,12 @@ public final class AudioRing {
         FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: SharedConfig.appGroupID)
     }
 
-    static func open(create: Bool) -> (pointer: UnsafeMutableRawPointer, fd: Int32)? {
+    static func openRing(create: Bool) -> (pointer: UnsafeMutableRawPointer, fd: Int32)? {
         guard let container = containerURL() else { return nil }
         let url = container.appendingPathComponent(fileName)
         let exists = FileManager.default.fileExists(atPath: url.path)
         if !exists, !create { return nil }
-        let fd = Darwin.open(url.path, O_RDWR | O_CREAT, 0o600)
+        let fd = open(url.path, O_RDWR | O_CREAT, 0o600)
         guard fd >= 0 else { return nil }
         if ftruncate(fd, off_t(fileSize)) != 0 {
             Darwin.close(fd)
@@ -82,7 +82,7 @@ public final class AudioRingWriter {
     private let samples: UnsafeMutablePointer<Float>
 
     public init?() {
-        guard let opened = AudioRing.open(create: true) else { return nil }
+        guard let opened = AudioRing.openRing(create: true) else { return nil }
         pointer = opened.pointer
         fd = opened.fd
         samples = pointer.advanced(by: AudioRing.headerSize).assumingMemoryBound(to: Float.self)
@@ -137,7 +137,7 @@ public final class AudioRingReader {
     private var started = false
 
     public init?() {
-        guard let opened = AudioRing.open(create: false) else { return nil }
+        guard let opened = AudioRing.openRing(create: false) else { return nil }
         pointer = opened.pointer
         fd = opened.fd
         samples = pointer.advanced(by: AudioRing.headerSize).assumingMemoryBound(to: Float.self)
