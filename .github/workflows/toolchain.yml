@@ -1,0 +1,30 @@
+name: Toolchain probe
+
+# Answers one question: does the xcode-27 runner image have the iOS SDK that
+# ScreenCaptureKit's SCStream needs? Nothing here touches the app build.
+on:
+  push:
+    paths:
+      - ".github/workflows/toolchain.yml"
+  workflow_dispatch:
+
+jobs:
+  probe:
+    runs-on: xcode-27
+    steps:
+      - name: Installed Xcodes
+        run: ls -d /Applications/Xcode*.app
+      - name: Default toolchain
+        run: xcodebuild -version
+      - name: ScreenCaptureKit for iOS
+        run: |
+          SDK=$(xcrun --sdk iphoneos --show-sdk-path)
+          echo "iOS SDK: $SDK"
+          H="$SDK/System/Library/Frameworks/ScreenCaptureKit.framework/Headers"
+          if [ -d "$H" ]; then
+            ls "$H" | head -20
+            grep -l "SCStream" "$H"/*.h | head -5
+            grep -h "API_AVAILABLE" "$H/SCStream.h" | head -5
+          else
+            echo "no ScreenCaptureKit headers in the iOS SDK"
+          fi
