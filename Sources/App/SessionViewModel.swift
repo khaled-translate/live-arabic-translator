@@ -80,8 +80,12 @@ final class SessionViewModel: ObservableObject {
     /// Broadcast app audio is the product; the microphone is the fallback for apps that cannot be
     /// broadcast or when the user does not want to start system capture.
     static var defaultAudioSource: AudioSource {
+        #if targetEnvironment(simulator)
+        return .broadcast
+        #else
         if #available(iOS 27.0, *) { return .screen }
         return .broadcast
+        #endif
     }
 
     enum AudioSource: String, CaseIterable, Identifiable {

@@ -1,3 +1,4 @@
+#if canImport(ScreenCaptureKit) && !targetEnvironment(simulator)
 import AVFoundation
 import Foundation
 import ScreenCaptureKit
@@ -130,3 +131,21 @@ final class ScreenCaptureAudio: NSObject, SCStreamOutput, SCStreamDelegate, SCCo
         onLog?("screen capture: the picker could not start: \(error.localizedDescription)")
     }
 }
+#else
+
+// The iOS Simulator ships no ScreenCaptureKit, so the real capture path cannot even be
+// imported there. CI builds and tests the simulator target, so this stub keeps the app
+// compiling and says plainly that capture is unavailable in that environment.
+@available(iOS 27.0, *)
+final class ScreenCaptureAudio {
+    var onFrame: ((AudioFrame) -> Void)?
+    var onLog: ((String) -> Void)?
+    private(set) var isRunning = false
+    private(set) var frameCount = 0
+    private(set) var peak: Float = 0
+    private(set) var lastFormat = ""
+
+    func start() { onLog?("screen capture: not available in the simulator") }
+    func stop() {}
+}
+#endif
