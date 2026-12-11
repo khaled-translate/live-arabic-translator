@@ -25,9 +25,14 @@ struct GeminiTranslator {
         }
     }
 
-    /// Flash is the right model here: short lines, low latency, and the quality gap to the larger
-    /// models does not show on one sentence of speech.
-    static let model = "gemini-2.5-flash"
+    /// Tried in order. Google retires model names for new keys without warning (2.5 Flash already
+    /// answers "no longer available to new users"), so the first name that works wins and the rest
+    /// are there for the day the first one stops.
+    static let models = [
+        "gemini-3.5-flash-lite",
+        "gemini-2.5-flash-lite",
+        "gemini-2.5-flash"
+    ]
 
     static let instruction = """
     You translate live speech into Levantine Arabic as a native speaker from Amman or Beirut would \
@@ -39,27 +44,61 @@ struct GeminiTranslator {
 
     var session: URLSession = .shared
     var timeout: TimeInterval = 4
+    /// The model that last answered, so a retired name is not retried on every line.
+    private(set) static var workingModel: String?
 
     func translate(_ text: String, key: String) async throws -> Result {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { throw Failure.empty }
         guard !key.isEmpty else { throw Failure.noKey }
 
-        var request = URLRequest(url: url(key: key))
+        var lastFailure: Failure = .badResponse("no model was tried")
+        for model in GeminiTranslator.modelsInOrder() {
+            do {
+                return try await send(trimmed, key: key, model: model)
+            } catch let failure as Failure {
+                lastFailure = failure
+                if case .badResponse(let detail) = failure, GeminiTranslator.isModelGone(detail) {
+                    continue
+                }
+                throw failure
+            }
+        }
+        throw lastFailure
+    }
+
+    private func send(_ text: String, key: String, model: String) async throws -> Result {
+        var request = URLRequest(url: url(key: key, model: model))
         request.httpMethod = "POST"
         request.timeoutInterval = timeout
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = try JSONSerialization.data(withJSONObject: body(for: trimmed))
+        request.httpBody = try JSONSerialization.data(withJSONObject: body(for: text))
 
         let (data, response) = try await session.data(for: request)
         if let http = response as? HTTPURLResponse, http.statusCode != 200 {
-            throw Failure.badResponse("HTTP \(http.statusCode): \(String(decoding: data.prefix(200), as: UTF8.self))")
+            throw Failure.badResponse("HTTP \(http.statusCode) from \(model): \(String(decoding: data.prefix(200), as: UTF8.self))")
         }
-        return try GeminiTranslator.parse(data)
+        let result = try GeminiTranslator.parse(data)
+        GeminiTranslator.workingModel = model
+        return result
     }
 
-    private func url(key: String) -> URL {
-        var components = URLComponents(string: "https://generativelanguage.googleapis.com/v1beta/models/\(GeminiTranslator.model):generateContent")!
+    static func modelsInOrder() -> [String] {
+        guard let working = workingModel, models.contains(working) else { return models }
+        return [working] + models.filter { $0 != working }
+    }
+
+    /// Google's retirement answer is a 404 or a 400 naming the model, so the next name is worth a try.
+    static func isModelGone(_ detail: String) -> Bool {
+        let lowered = detail.lowercased()
+        return lowered.contains("no longer available")
+            || lowered.contains("not found")
+            || lowered.contains("is not supported")
+            || lowered.contains("http 404")
+    }
+
+    private func url(key: String, model: String) -> URL {
+        var components = URLComponents(string: "https://generativelanguage.googleapis.com/v1beta/models/\(model):generateContent")!
         components.queryItems = [URLQueryItem(name: "key", value: key)]
         return components.url!
     }
