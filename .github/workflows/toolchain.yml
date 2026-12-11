@@ -78,6 +78,14 @@ jobs:
             grep -E 'error:|BUILD FAILED|BUILD SUCCEEDED|rc=' /tmp/devicebuild.log 2>/dev/null | head -20
             echo "=== simulator build ==="
             grep -E 'error:|BUILD FAILED|TEST BUILD SUCCEEDED|rc=' /tmp/simbuild.log 2>/dev/null | head -20
+            echo "=== Speech.swiftinterface ==="
+            SW=$(ls "$SDK"/System/Library/Frameworks/Speech.framework/Modules/Speech.swiftmodule/*.swiftinterface 2>/dev/null | head -1)
+            echo "interface: $SW"
+            grep -nE 'SpeechAnalyzer|SpeechTranscriber|SpeechDetector|DetectedLanguage|languageDetect|autoDetect|supportedLocales|AssetInventory' "$SW" 2>/dev/null | head -30
+            echo "=== Translation.swiftinterface ==="
+            TR=$(ls "$SDK"/System/Library/Frameworks/Translation.framework/Modules/Translation.swiftmodule/*.swiftinterface 2>/dev/null | head -1)
+            echo "interface: $TR"
+            grep -nE 'struct Configuration|inferSource|source: |init\(source|automaticallyDetect|detectLanguage|LanguageDetection' "$TR" 2>/dev/null | head -25
           } > "$OUT" 2>&1
           cat "$OUT"
       - name: Publish the probe output
