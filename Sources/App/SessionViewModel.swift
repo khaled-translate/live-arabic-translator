@@ -281,9 +281,13 @@ final class SessionViewModel: ObservableObject {
             try transcriber.start()
             isRunning = true
             if audioSource == .microphone {
+                transcriber.managesAudioSession = true
                 _ = microphone.start()
-            } else if audioSource == .screen {
-                startScreenCapture()
+            } else {
+                // Capturing another app's audio must not hold a record session: it can take the
+                // route the capture needs, and the field log showed PlayAndRecord while capturing.
+                log("audio session: \(transcriber.stopManagingAudioSession())")
+                if audioSource == .screen { startScreenCapture() }
             }
             log("Audio source: \(audioSource.title)")
             lab.language = activeLanguage
@@ -315,10 +319,12 @@ final class SessionViewModel: ObservableObject {
         lastFrameAt = nil
         if source == .microphone {
             stopScreenCapture()
+            transcriber.managesAudioSession = true
             _ = microphone.start()
             log("Audio source switched to the microphone (from \(reason))")
         } else if source == .screen {
             microphone.stop()
+            log("audio session: \(transcriber.stopManagingAudioSession())")
             startScreenCapture()
             log("Audio source switched to screen capture (from \(reason))")
         } else {

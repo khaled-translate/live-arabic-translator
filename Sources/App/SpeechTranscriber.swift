@@ -136,6 +136,20 @@ final class SpeechTranscriber {
 
     /// Gives the audio route back to the system, to test whether our record-capable session is
     /// what keeps the captured app's audio silent.
+    /// Hands the audio session back before capturing another app's audio: a record-category
+    /// session can take the route the capture needs, and buffer-based recognition does not need it.
+    func stopManagingAudioSession() -> String {
+        managesAudioSession = false
+        let session = AVAudioSession.sharedInstance()
+        let before = session.category.rawValue
+        do {
+            try session.setActive(false, options: .notifyOthersOnDeactivation)
+            return "session deactivated (was \(before))"
+        } catch {
+            return "session stayed \(before), could not deactivate it: \(error.localizedDescription)"
+        }
+    }
+
     func releaseSessionForCapture() -> String {
         let session = AVAudioSession.sharedInstance()
         do {

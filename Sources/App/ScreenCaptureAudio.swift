@@ -104,15 +104,25 @@ final class ScreenCaptureAudio: NSObject, ScreenAudioSource, SCStreamOutput, SCS
         }
     }
 
+    private var attempt = 0
+    private var lastFilter: SCContentFilter?
+
     private func begin(filter: SCContentFilter) {
         stopStream()
+        lastFilter = filter
         let configuration = SCStreamConfiguration()
         configuration.capturesAudio = true
         configuration.excludesCurrentProcessAudio = true
-        configuration.sampleRate = 48_000
-        configuration.channelCount = 1
+        if attempt == 0 {
+            configuration.sampleRate = 48_000
+            configuration.channelCount = 1
+        } else {
+            configuration.sampleRate = 44_100
+            configuration.channelCount = 2
+        }
         configuration.width = 16
         configuration.height = 16
+        say("إعداد التسجيل: \(Int(configuration.sampleRate))Hz، \(configuration.channelCount) قناة، صوت=\(configuration.capturesAudio)، استبعاد تطبيقنا=\(configuration.excludesCurrentProcessAudio)")
         let stream = SCStream(filter: filter, configuration: configuration, delegate: self)
         do {
             try stream.addStreamOutput(self, type: .audio, sampleHandlerQueue: queue)
@@ -128,29 +138,26 @@ final class ScreenCaptureAudio: NSObject, ScreenAudioSource, SCStreamOutput, SCS
             } else {
                 self.isRunning = true
                 self.say("التسجيل شغال، بانتظار صوت التطبيق")
+                self.scheduleNoAudioRetry()
             }
         }
     }
 
-    /// When the system picker never calls back, this builds the filter itself from the shareable
-    /// content and starts the stream anyway, logging exactly what it got. It is the fallback the
-    /// field needs: the sheet appears, the user starts sharing, and nothing reaches us.
+    /// There is no way around the system picker on iOS: SCShareableContent is unavailable there,
+    /// so the picker is the only source of a filter. Kept so the UI can say so plainly.
     func startWithoutPicker() {
-        say("عم نجرب بدون منتقي الشاشة")
-        Task { [weak self] in
-            guard let self else { return }
-            do {
-                let content = try await SCShareableContent.current
-                self.say("لقى \(content.displays.count) شاشة و\(content.applications.count) تطبيق")
-                guard let display = content.displays.first else {
-                    self.say("ما في شاشة قابلة للتسجيل")
-                    return
-                }
-                let filter = SCContentFilter(display: display, excludingWindows: [])
-                self.begin(filter: filter)
-            } catch {
-                self.say("بدون منتقي ما زبط: \(error.localizedDescription)")
-            }
+        say("iOS ما بيسمح بالتسجيل بدون منتقي الشاشة")
+    }
+
+    /// If the stream runs and not one buffer arrives, try the other format once before blaming
+    /// the capture: 44.1 kHz stereo is what the broadcast path produced, 48 kHz mono is the
+    /// configuration the headers recommend for audio-only streams.
+    private func scheduleNoAudioRetry() {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 8) { [weak self] in
+            guard let self, self.frameCount == 0, self.attempt < 1, let filter = self.lastFilter else { return }
+            self.attempt += 1
+            self.say("ما وصل ولا بفر خلال ٨ ثواني، بجرب ٤٤١٠٠ ستيريو")
+            self.begin(filter: filter)
         }
     }
 
