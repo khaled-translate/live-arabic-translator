@@ -45,6 +45,7 @@ final class SessionViewModel: ObservableObject {
     private var silentWindows = 0
     private var firstPartialLogged = false
     private var recognizerStalls = 0
+    private var lastHandedCount = 0
 
     enum AudioSource: String, CaseIterable, Identifiable {
         case microphone
@@ -216,6 +217,7 @@ final class SessionViewModel: ObservableObject {
         sessionReleaseTried = false
         silentWindows = 0
         recognizerStalls = 0
+        lastHandedCount = 0
         firstPartialLogged = false
         server.start()
         do {
@@ -322,31 +324,35 @@ final class SessionViewModel: ObservableObject {
                 if self.statsTick % 3 == 0 {
                     let stats = self.server.takeStats()
                     let mic = self.microphone.takeLevel()
+                    let handed = self.transcriber.appendedFrames
+                    let handedDelta = max(0, handed - self.lastHandedCount)
+                    self.lastHandedCount = handed
                     self.noteWindowPeak(stats.peak)
                     self.log("socket: \(stats.frames) frames, \(stats.bytes) bytes, peak \(String(format: "%.3f", stats.peak)) max \(String(format: "%.3f", stats.maxPeak)), \(stats.connections) conn | mic: \(mic.buffers) buffers, peak \(String(format: "%.3f", mic.peak)) max \(String(format: "%.3f", mic.maxPeak)) | source \(self.audioSource.title), session \(self.transcriber.sessionCategory) | speech: \(self.transcriber.appendedFrames) handed, \(self.transcriber.partialCount) partials, last result \(Int(self.transcriber.secondsSinceLastPartial))s ago, task \(self.transcriber.isRunning ? "running" : "stopped")")
-                    self.restartStalledRecognizer(micPeak: mic.peak)
+                    self.restartStalledRecognizer(handedDelta: handedDelta)
                 }
                 self.retryWithoutOnDeviceIfSilent()
             }
         }
     }
 
-    /// Real sound is arriving on the microphone but the recogniser has stopped answering.
-    /// An old partial count must not block this: the recogniser can stall after it has already
-    /// produced results, which is exactly what the first field log showed.
-    private func restartStalledRecognizer(micPeak: Float) {
-        guard audioSource == .microphone, isRunning, recognizerStalls < 4 else { return }
-        guard micPeak > 0.01 else { return }
+    /// Buffers are still being handed to the recogniser but it has stopped answering. This is the
+    /// freeze the field logs show: handed keeps climbing while partials sit at 28 or 31 forever.
+    /// An existing partial count must never block the restart, and it must work for either source.
+    private func restartStalledRecognizer(handedDelta: Int) {
+        guard isRunning, recognizerStalls < 6 else { return }
+        guard handedDelta > 0 else { return }
         guard transcriber.secondsSinceLastPartial > 6 else { return }
         recognizerStalls += 1
         let age = Int(transcriber.secondsSinceLastPartial)
-        log("speech: mic level \(String(format: "%.3f", micPeak)) but no result for \(age)s, restarting recognition (attempt \(recognizerStalls))")
+        log("speech: \(handedDelta) buffers handed over on \(audioSource.title) but no result for \(age)s (partials \(transcriber.partialCount)), restarting recognition (attempt \(recognizerStalls))")
         if recognizerStalls >= 2, transcriber.preferOnDevice {
             transcriber.preferOnDevice = false
             log("speech: on-device recognition is not answering, switching to the server recogniser")
         }
         do {
             try transcriber.start()
+            lastHandedCount = 0
         } catch {
             log("speech restart failed: \(error.localizedDescription)")
         }
