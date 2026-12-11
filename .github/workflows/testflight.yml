@@ -35,8 +35,12 @@ jobs:
           PROFILE_APP_B64: ${{ secrets.PROFILE_APP_B64 }}
           PROFILE_EXT_B64: ${{ secrets.PROFILE_EXT_B64 }}
         run: |
-          exec > >(tee /tmp/tf.log) 2>&1
           set +x
+          # Mask the password before any logging starts: the mask directive is
+          # itself written to stdout, so it must never reach the published log.
+          P12_PASS="$(printf '%s' "${SIGNING_P12_PASSWORD:-}" | tr -d '\r\n')"
+          if [ -n "$P12_PASS" ]; then echo "::add-mask::$P12_PASS"; fi
+          exec > >(tee /tmp/tf.log) 2>&1
           set -euo pipefail
           trap 'sleep 1; echo "::error::signing import failed"; tail -n 20 /tmp/tf.log | sed "s/^/::error::/"; exit 1' ERR
           for v in SIGNING_P12_B64 SIGNING_P12_PASSWORD PROFILE_APP_B64 PROFILE_EXT_B64; do
@@ -47,8 +51,6 @@ jobs:
           security create-keychain -p "$KC_PASS" "$KC"
           security set-keychain-settings -lut 3600 "$KC"
           security unlock-keychain -p "$KC_PASS" "$KC"
-          P12_PASS="$(printf '%s' "$SIGNING_P12_PASSWORD" | tr -d '\r\n')"
-          echo "::add-mask::$P12_PASS"
           echo "p12 password length: ${#P12_PASS}"
           printf '%s' "$SIGNING_P12_B64" | tr -d '\r\n ' | openssl base64 -d -A -out "$RUNNER_TEMP/signing.p12"
           echo "decoded p12 bytes: $(wc -c < "$RUNNER_TEMP/signing.p12")"
@@ -140,6 +142,8 @@ jobs:
           git config user.email "ci-bot@users.noreply.github.com"
           mkdir -p /tmp/tfpub
           cp /tmp/tf.log /tmp/tfpub/testflight.log 2>/dev/null || echo "no log" > /tmp/tfpub/testflight.log
+          # Belt and braces: never publish a mask directive, which carries the value.
+          sed -i -E 's/^::add-mask::.*/::add-mask::[redacted]/' /tmp/tfpub/testflight.log
           git checkout --orphan tf-log-tmp || true
           git rm -rf . > /dev/null 2>&1 || true
           mkdir -p ci
