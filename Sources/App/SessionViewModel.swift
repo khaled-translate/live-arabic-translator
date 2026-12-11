@@ -89,9 +89,28 @@ final class SessionViewModel: ObservableObject {
                 let samples = reader.readNew()
                 if !samples.isEmpty {
                     let frame = AudioFrame(sampleRate: AudioRing.sampleRate, samples: samples)
-                    await MainActor.run { self.handle(frame: frame, from: .broadcast) }
+                    await MainActor.run { self.ingestRing(frame) }
                 }
             }
+        }
+    }
+
+    /// Straight from the ring into the recogniser. No source guard, no fallback: the ring is the
+    /// only audio this product has, and a frame that was read must reach speech recognition.
+    private func ingestRing(_ frame: AudioFrame) {
+        framesReceived += 1
+        lastFrameAt = Date()
+        lab.write(frame)
+        if framesReceived == 1 {
+            log("First ring frame: \(frame.samples.count) samples at \(Int(frame.sampleRate))Hz")
+            if !pip.isActive {
+                toggleFloatingCaptions()
+                log("Audio arrived, asked for the floating window")
+            }
+            if pip.isActive { pip.show("وصل الصوت. عم يسمع…") }
+        }
+        if !transcriber.append(frame), framesReceived % 25 == 1 {
+            log("speech: the recogniser refused a ring frame (frames read \(framesReceived))")
         }
     }
 
@@ -141,10 +160,13 @@ final class SessionViewModel: ObservableObject {
 
         /// Every path this build can take. Broadcast is first because it is the one that hears
         /// other apps; screen capture is the picker path and the microphone is the fallback.
-        static var captureSources: [AudioSource] { [.broadcast, .microphone] }
+        static var captureSources: [AudioSource] { [.broadcast] }
     }
 
     init() {
+        pip.onLog = { [weak self] message in
+            Task { @MainActor in self?.log(message) }
+        }
         server.onFrame = { [weak self] frame in
             Task { @MainActor in self?.handle(frame: frame, from: .broadcast) }
         }
@@ -275,7 +297,9 @@ final class SessionViewModel: ObservableObject {
         // start. Starting it here means it is already running before the first broadcast.
         if !pip.isActive {
             toggleFloatingCaptions()
-            log(pip.isActive ? "Floating captions started" : "Floating captions did not start: \(pip.lastError ?? "unknown reason")")
+            // The result arrives on the delegate; saying it here reported a state from before the
+            // system had answered, which is how "unknown reason" reached the log.
+            log("Floating captions: asked for the window, waiting for the system")
         }
     }
 
@@ -715,15 +739,10 @@ final class SessionViewModel: ObservableObject {
         // The audio lab records the broadcast whether or not a session is running.
         if source != .microphone { lab.write(frame) }
         guard isRunning else { return }
-        guard source == audioSource else {
-            if source == .broadcast {
-                broadcastFrames += 1
-                if broadcastFrames == 1 {
-                    log("Broadcast audio is arriving; the microphone is the active source, so it is ignored")
-                }
-            }
-            return
-        }
+        // The ring is the product's only source, so its frames always reach the recogniser. The
+        // old guard dropped them whenever the source row said something else, which is how a full
+        // ring produced zero handed-over frames.
+        guard source == audioSource || source == .broadcast else { return }
         framesReceived += 1
         lastFrameAt = Date()
         if framesReceived == 1 {

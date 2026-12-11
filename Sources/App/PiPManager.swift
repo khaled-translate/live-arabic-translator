@@ -22,6 +22,9 @@ final class PiPManager: NSObject, ObservableObject {
     private var lastPixelBuffer: CVPixelBuffer?
     /// Called when the system stops the window while the app did not ask for it.
     var onStoppedBySystem: (() -> Void)?
+    /// The outcome of a start attempt, so the app log says what actually happened instead of
+    /// reporting the state a millisecond after asking.
+    var onLog: ((String) -> Void)?
 
     override init() {
         super.init()
@@ -73,15 +76,26 @@ final class PiPManager: NSObject, ObservableObject {
             lastError = "Picture in Picture could not be created."
             return
         }
+        if !controller.isPictureInPicturePossible {
+            onLog?("pip: start asked while not possible (the caption view is not on screen yet)")
+        }
         controller.startPictureInPicture()
         // The result arrives on the delegate a moment later, so do not call it a failure here.
         // If nothing has happened after a second, say why in plain words.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak self] in
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
             guard let self, !self.isActive, self.lastError == nil else { return }
             if controller.isPictureInPicturePossible {
-                self.lastError = "Picture in Picture did not start."
+                // One retry: the first ask can land before the layer has a frame.
+                self.onLog?("pip: not active after 1.5s, asking once more")
+                controller.startPictureInPicture()
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
+                    guard let self, !self.isActive, self.lastError == nil else { return }
+                    self.lastError = "Picture in Picture did not start (possible=\(controller.isPictureInPicturePossible))."
+                    self.onLog?("pip: \(self.lastError ?? "")")
+                }
             } else {
                 self.lastError = "Picture in Picture needs the caption view on screen in the app first."
+                self.onLog?("pip: \(self.lastError ?? "")")
             }
         }
     }
@@ -166,6 +180,7 @@ final class PiPManager: NSObject, ObservableObject {
 extension PiPManager: AVPictureInPictureControllerDelegate {
     func pictureInPictureControllerDidStartPictureInPicture(_ pictureInPictureController: AVPictureInPictureController) {
         isActive = true
+        onLog?("pip: started")
     }
 
     func pictureInPictureControllerDidStopPictureInPicture(_ pictureInPictureController: AVPictureInPictureController) {
@@ -178,7 +193,9 @@ extension PiPManager: AVPictureInPictureControllerDelegate {
     func pictureInPictureController(_ pictureInPictureController: AVPictureInPictureController,
                                     failedToStartPictureInPictureWithError error: Error) {
         isActive = false
-        lastError = error.localizedDescription
+        let ns = error as NSError
+        lastError = "\(ns.domain) \(ns.code): \(ns.localizedDescription)"
+        onLog?("pip: failed to start \(lastError ?? "")")
     }
 }
 
