@@ -61,14 +61,14 @@ public final class AudioRing {
         let url = container.appendingPathComponent(fileName)
         let exists = FileManager.default.fileExists(atPath: url.path)
         if !exists, !create { return nil }
-        let fd = open(url.path, O_RDWR | O_CREAT, 0o600)
+        let fd = Darwin.open(url.path, O_RDWR | O_CREAT, 0o600)
         guard fd >= 0 else { return nil }
         if ftruncate(fd, off_t(fileSize)) != 0 {
-            close(fd)
+            Darwin.close(fd)
             return nil
         }
         guard let pointer = mmap(nil, fileSize, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0) else {
-            close(fd)
+            Darwin.close(fd)
             return nil
         }
         return (pointer, fd)
@@ -124,7 +124,7 @@ public final class AudioRingWriter {
 
     deinit {
         munmap(pointer, AudioRing.fileSize)
-        close(fd)
+        Darwin.close(fd)
     }
 }
 
@@ -143,7 +143,7 @@ public final class AudioRingReader {
         samples = pointer.advanced(by: AudioRing.headerSize).assumingMemoryBound(to: Float.self)
         guard magic == AudioRing.magic else {
             munmap(pointer, AudioRing.fileSize)
-            close(fd)
+            Darwin.close(fd)
             return nil
         }
     }
@@ -191,6 +191,6 @@ public final class AudioRingReader {
 
     deinit {
         munmap(pointer, AudioRing.fileSize)
-        close(fd)
+        Darwin.close(fd)
     }
 }
