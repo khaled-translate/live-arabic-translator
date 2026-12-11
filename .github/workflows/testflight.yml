@@ -20,13 +20,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Cache Swift packages
+      - name: Cache Swift packages and build products
         uses: actions/cache@v4
         with:
           path: |
             ~/Library/Caches/org.swift.swiftpm
             ~/Library/org.swift.swiftpm
-          key: swiftpm-${{ hashFiles('project.yml') }}
+            ~/dd
+          key: dd-${{ hashFiles('project.yml') }}
+          restore-keys: dd-
 
       - name: Select the newest Xcode
         run: |
@@ -175,7 +177,7 @@ jobs:
             -configuration Release \
             -destination "generic/platform=iOS" \
             -archivePath "$RUNNER_TEMP/App.xcarchive" \
-            -derivedDataPath "$RUNNER_TEMP/dd" \
+            -derivedDataPath "$HOME/dd" \
             DEVELOPMENT_TEAM=58WV3266ZW \
             CODE_SIGN_STYLE=Manual \
             CODE_SIGN_IDENTITY="Apple Distribution" \
