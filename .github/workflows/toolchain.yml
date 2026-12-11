@@ -65,8 +65,8 @@ jobs:
             H="$SDK/System/Library/Frameworks/ScreenCaptureKit.framework/Headers"
             echo "--- sck headers ---"
             if [ -d "$H" ]; then
-              echo "=== SCContentSharingPicker.h ==="
-              grep -vE '^\s*(//|$)' "$H/SCContentSharingPicker.h" | head -80
+              echo "=== SCContentSharingPicker.h (full) ==="
+              grep -vE '^\s*(//|$)' "$H/SCContentSharingPicker.h" | head -200
               echo "=== SCStream.h (audio bits) ==="
               grep -nE 'capturesAudio|excludesCurrentProcessAudio|captureMicrophone|addStreamOutput|startCapture|audio' "$H/SCStream.h" | head -40
               echo "=== SCStreamOutput types ==="
