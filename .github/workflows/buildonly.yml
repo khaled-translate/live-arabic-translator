@@ -7,7 +7,7 @@ permissions:
 jobs:
   compile:
     runs-on: xcode-27
-    timeout-minutes: 20
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - name: Cache build products
