@@ -43,6 +43,8 @@ final class SpeechTranscriber {
 
     /// Set false to fall back to server-based recognition when the on-device one stays silent.
     var preferOnDevice = true
+    /// The audio lab transcribes audio it already has, so it must not touch the live session.
+    var managesAudioSession = true
     /// Set once the session has been handed back to the system for a capture test.
     private(set) var sessionReleasedForCapture = false
 
@@ -151,6 +153,7 @@ final class SpeechTranscriber {
     /// Speech recognition needs a session that allows recording. The floating window sets a
     /// playback-only session, and a playback session leaves the recogniser producing nothing.
     private func activateAudioSession() -> String {
+        guard managesAudioSession else { return "session left alone (audio lab)" }
         let session = AVAudioSession.sharedInstance()
         if sessionReleasedForCapture {
             return "session kept at \(session.category.rawValue) for the capture test"

@@ -87,6 +87,32 @@ final class PipelineSelfTest: ObservableObject {
         }
 
         await restartScenario()
+        await labScenario()
+    }
+
+    /// The lab's own path: a known-good clip written to a file and read back must still
+    /// transcribe. This is the field comparison, with a synthesized clip instead of a video.
+    private func labScenario() async {
+        log("lab scenario start")
+        let clip = await SpeechClipSynthesizer().synthesize(text: "Please buy some bread and milk on the way home.")
+        guard !clip.isEmpty else {
+            log("lab: the device produced no audio")
+            return
+        }
+        let lab = AudioLab()
+        lab.language = "en-US"
+        lab.startCapture()
+        for frame in clip { lab.write(frame) }
+        lab.stopCapture()
+        log(String(format: "lab: wrote %.1fs at %d Hz, peak %.3f",
+                   lab.capturedSeconds, Int(lab.capturedRate), lab.capturedPeak))
+        if let url = lab.capturedURL {
+            await lab.runFileTest(url: url)
+            log("lab file: \(lab.fileLine)")
+        }
+        await lab.runCapturedTest()
+        log("lab captured: \(lab.capturedLine)")
+        log("lab scenario end")
     }
 
     /// The field failure, reproduced: buffers keep arriving but the recogniser stops answering.

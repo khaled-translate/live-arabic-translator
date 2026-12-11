@@ -67,5 +67,23 @@ final class PipelineSelfTestUITests: XCTestCase {
         }
         XCTAssertFalse(lines.contains { $0.contains("CancellationError") },
                        "a cancellation error reached the log or a caption")
+
+        // The audio lab: a known-good clip written to a file and read back has to transcribe.
+        // This is the comparison the field test asks for, with a synthesized clip instead of a
+        // video, and it proves the file decode path the lab depends on.
+        XCTAssertFalse(lines.contains { $0.hasPrefix("lab: wrote 0.0s") },
+                       "the lab captured no audio at all")
+        if let labFile = lines.first(where: { $0.hasPrefix("lab file:") })?.lowercased() {
+            XCTAssertTrue(labFile.contains("bread") || labFile.contains("milk") || labFile.contains("home"),
+                          "the lab's file path produced no text: \(labFile)")
+        } else {
+            XCTFail("the lab file test reported nothing")
+        }
+        if let labCaptured = lines.first(where: { $0.hasPrefix("lab captured:") })?.lowercased() {
+            XCTAssertTrue(labCaptured.contains("bread") || labCaptured.contains("milk") || labCaptured.contains("home"),
+                          "the lab's captured-sample path produced no text: \(labCaptured)")
+        } else {
+            XCTFail("the lab captured-sample test reported nothing")
+        }
     }
 }

@@ -85,6 +85,13 @@ struct ContentView: View {
                     Text("Uses a Picture in Picture window, the only way iOS lets an app stay on top of Instagram, TikTok or YouTube. Keep this app open until the floating window appears; after that it keeps running while you watch something else.")
                 }
 
+                Section("Diagnosis") {
+                    NavigationLink("مختبر الصوت: وين يوقف النص") {
+                        AudioLabView(lab: model.lab)
+                    }
+                    .accessibilityIdentifier("audioLabLink")
+                }
+
                 Section("Live captions") {
                     if model.captions.isEmpty {
                         Text("No captions yet.")

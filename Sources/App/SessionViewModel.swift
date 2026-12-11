@@ -49,6 +49,8 @@ final class SessionViewModel: ObservableObject {
     private var recognizerStalls = 0
     private var lastHandedCount = 0
     private let stallPolicy = RecognizerStallPolicy()
+    /// The field diagnosis: file transcript against captured-sample transcript.
+    let lab = AudioLab()
 
     /// Broadcast app audio is the product; the microphone is the fallback for apps that cannot be
     /// broadcast or when the user does not want to start system capture.
@@ -243,6 +245,7 @@ final class SessionViewModel: ObservableObject {
                 _ = microphone.start()
             }
             log("Audio source: \(audioSource == .microphone ? "microphone - the phone hears the video out loud" : "broadcast app audio")")
+            lab.language = activeLanguage
             onDeviceSpeech = transcriber.usesOnDeviceRecognition
             log("Source language: \(activeLanguage) (\(sourceLanguage == "auto" ? "auto-detect on" : "fixed by you"))")
             log("Listening for broadcast audio in \(activeLanguage)")
@@ -516,6 +519,8 @@ final class SessionViewModel: ObservableObject {
     }
 
     private func handle(frame: AudioFrame, from source: AudioSource) {
+        // The audio lab records the broadcast whether or not a session is running.
+        if source == .broadcast { lab.write(frame) }
         guard isRunning else { return }
         guard source == audioSource else {
             if source == .broadcast {
@@ -535,12 +540,6 @@ final class SessionViewModel: ObservableObject {
                 log("Audio arrived, asked for the floating window")
             }
             if pip.isActive { pip.show("وصل الصوت. عم يسمع…") }
-            Task { @MainActor in
-                try? await Task.sleep(nanoseconds: 3_000_000_000)
-                guard self.isRunning else { return }
-                self.log("self test: playing a spoken sentence through the speaker")
-                self.captureSelfTest.play()
-            }
         }
         transcriber.append(frame)
     }
