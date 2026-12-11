@@ -51,30 +51,24 @@ final class SessionViewModel: ObservableObject {
     private let stallPolicy = RecognizerStallPolicy()
     /// The field diagnosis: file transcript against captured-sample transcript.
     let lab = AudioLab()
-    /// The iOS 27 capture path. Created on first use so older systems never touch it.
-    @available(iOS 27.0, *)
-    private lazy var screenCapture: ScreenCaptureAudio = {
-        let capture = ScreenCaptureAudio()
-        capture.onFrame = { [weak self] frame in
+    /// The iOS 27 capture path, or a stub that says it is unavailable.
+    private lazy var screenAudio: ScreenAudioSource = {
+        let source = makeScreenAudioSource()
+        source.onFrame = { [weak self] frame in
             Task { @MainActor in self?.handle(frame: frame, from: .screen) }
         }
-        capture.onLog = { [weak self] message in
+        source.onLog = { [weak self] message in
             Task { @MainActor in self?.log(message) }
         }
-        return capture
+        return source
     }()
 
     private func startScreenCapture() {
-        guard #available(iOS 27.0, *) else {
-            log("screen capture needs iOS 27; use the broadcast instead")
-            return
-        }
-        screenCapture.start()
+        screenAudio.start()
     }
 
     private func stopScreenCapture() {
-        guard #available(iOS 27.0, *) else { return }
-        screenCapture.stop()
+        screenAudio.stop()
     }
 
     /// Broadcast app audio is the product; the microphone is the fallback for apps that cannot be

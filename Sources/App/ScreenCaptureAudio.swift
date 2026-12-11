@@ -1,6 +1,36 @@
-#if canImport(ScreenCaptureKit) && !targetEnvironment(simulator)
 import AVFoundation
 import Foundation
+
+/// What the session talks to, so the iOS 27 capture type never appears in a stored property
+/// (Swift does not allow a stored property marked potentially unavailable).
+protocol ScreenAudioSource: AnyObject {
+    var onFrame: ((AudioFrame) -> Void)? { get set }
+    var onLog: ((String) -> Void)? { get set }
+    func start()
+    func stop()
+}
+
+/// The capture path for this system: ScreenCaptureKit on iOS 27, a stub that says so anywhere else.
+func makeScreenAudioSource() -> ScreenAudioSource {
+    #if canImport(ScreenCaptureKit) && !targetEnvironment(simulator)
+    if #available(iOS 27.0, *) { return ScreenCaptureAudio() }
+    #endif
+    return UnavailableScreenAudio()
+}
+
+/// Used below iOS 27, and in the simulator where ScreenCaptureKit does not exist at all.
+final class UnavailableScreenAudio: ScreenAudioSource {
+    var onFrame: ((AudioFrame) -> Void)?
+    var onLog: ((String) -> Void)?
+
+    func start() {
+        onLog?("screen capture: not available on this system, use the broadcast instead")
+    }
+
+    func stop() {}
+}
+
+#if canImport(ScreenCaptureKit) && !targetEnvironment(simulator)
 import ScreenCaptureKit
 
 /// Captures another app's audio with ScreenCaptureKit instead of a ReplayKit broadcast.
@@ -8,10 +38,8 @@ import ScreenCaptureKit
 /// The field result that made this the primary path: the broadcast extension delivered nothing at
 /// all (0.0 s recorded, peak 0.000) while the same recogniser transcribed the same clip perfectly
 /// from a file. So the capture was the broken link, not speech recognition.
-///
-/// iOS 27 only. ReplayKit stays as the fallback for older systems.
 @available(iOS 27.0, *)
-final class ScreenCaptureAudio: NSObject, SCStreamOutput, SCStreamDelegate, SCContentSharingPickerObserver {
+final class ScreenCaptureAudio: NSObject, ScreenAudioSource, SCStreamOutput, SCStreamDelegate, SCContentSharingPickerObserver {
     var onFrame: ((AudioFrame) -> Void)?
     var onLog: ((String) -> Void)?
 
@@ -130,22 +158,5 @@ final class ScreenCaptureAudio: NSObject, SCStreamOutput, SCStreamDelegate, SCCo
     func contentSharingPickerStartDidFailWithError(_ error: Error) {
         onLog?("screen capture: the picker could not start: \(error.localizedDescription)")
     }
-}
-#else
-
-// The iOS Simulator ships no ScreenCaptureKit, so the real capture path cannot even be
-// imported there. CI builds and tests the simulator target, so this stub keeps the app
-// compiling and says plainly that capture is unavailable in that environment.
-@available(iOS 27.0, *)
-final class ScreenCaptureAudio {
-    var onFrame: ((AudioFrame) -> Void)?
-    var onLog: ((String) -> Void)?
-    private(set) var isRunning = false
-    private(set) var frameCount = 0
-    private(set) var peak: Float = 0
-    private(set) var lastFormat = ""
-
-    func start() { onLog?("screen capture: not available in the simulator") }
-    func stop() {}
 }
 #endif
