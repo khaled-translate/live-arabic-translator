@@ -8,23 +8,44 @@ on:
       - ".github/workflows/toolchain.yml"
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   probe:
     runs-on: xcode-27
     steps:
-      - name: Installed Xcodes
-        run: ls -d /Applications/Xcode*.app
-      - name: Default toolchain
-        run: xcodebuild -version
-      - name: ScreenCaptureKit for iOS
+      - uses: actions/checkout@v4
+      - name: Probe
         run: |
-          SDK=$(xcrun --sdk iphoneos --show-sdk-path)
-          echo "iOS SDK: $SDK"
-          H="$SDK/System/Library/Frameworks/ScreenCaptureKit.framework/Headers"
-          if [ -d "$H" ]; then
-            ls "$H" | head -20
-            grep -l "SCStream" "$H"/*.h | head -5
-            grep -h "API_AVAILABLE" "$H/SCStream.h" | head -5
-          else
-            echo "no ScreenCaptureKit headers in the iOS SDK"
-          fi
+          set +e
+          OUT=/tmp/probe.txt
+          {
+            echo "date: $(date -u)"
+            echo "--- xcodes ---"
+            ls -d /Applications/Xcode*.app
+            echo "--- default ---"
+            xcodebuild -version
+            SDK=$(xcrun --sdk iphoneos --show-sdk-path)
+            echo "ios sdk: $SDK"
+            H="$SDK/System/Library/Frameworks/ScreenCaptureKit.framework/Headers"
+            echo "--- sck headers ---"
+            if [ -d "$H" ]; then
+              ls "$H"
+              grep -h "SCStream" "$H"/*.h | head -10
+            else
+              echo "no ScreenCaptureKit headers in the iOS SDK"
+            fi
+          } > "$OUT" 2>&1
+          cat "$OUT"
+      - name: Publish the probe output
+        run: |
+          git config user.name "Instinct"
+          git config user.email "instinct@users.noreply.github.com"
+          git checkout --orphan toolchain-log
+          git rm -rf --cached . >/dev/null 2>&1
+          rm -rf Sources Tests Config project.yml README.md .github 2>/dev/null
+          cp /tmp/probe.txt ./probe.txt
+          git add probe.txt
+          git commit -m "Toolchain probe $(date -u +%FT%TZ)"
+          git push -f origin toolchain-log
