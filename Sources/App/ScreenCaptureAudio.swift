@@ -57,7 +57,7 @@ final class ScreenCaptureAudio: NSObject, ScreenAudioSource, SCStreamOutput, SCS
             onLog?("screen capture: this device does not allow capturing another app")
             return
         }
-        let configuration = SCContentSharingPickerConfiguration()
+        var configuration = SCContentSharingPickerConfiguration()
         configuration.showsMicrophoneControl = false
         picker.defaultConfiguration = configuration
         picker.add(self)
