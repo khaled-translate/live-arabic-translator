@@ -1,0 +1,17 @@
+name: macOS runner smoke
+on:
+  push:
+    paths:
+      - ".github/workflows/macos-smoke.yml"
+  workflow_dispatch:
+jobs:
+  smoke-macos15:
+    runs-on: macos-15
+    timeout-minutes: 8
+    steps:
+      - run: sw_vers && xcodebuild -version && echo smoke-ok
+  smoke-macos-latest:
+    runs-on: macos-latest
+    timeout-minutes: 8
+    steps:
+      - run: sw_vers && echo smoke-ok
