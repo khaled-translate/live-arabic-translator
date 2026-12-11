@@ -86,6 +86,11 @@ jobs:
             TR=$(ls "$SDK"/System/Library/Frameworks/Translation.framework/Modules/Translation.swiftmodule/*.swiftinterface 2>/dev/null | head -1)
             echo "interface: $TR"
             grep -nE 'struct Configuration|inferSource|source: |init\(source|automaticallyDetect|detectLanguage|LanguageDetection' "$TR" 2>/dev/null | head -25
+            echo "=== FoundationModels ==="
+            ls "$SDK"/System/Library/Frameworks/FoundationModels.framework 2>/dev/null | head -5
+            FM=$(ls "$SDK"/System/Library/Frameworks/FoundationModels.framework/Modules/FoundationModels.swiftmodule/*.swiftinterface 2>/dev/null | head -1)
+            echo "interface: $FM"
+            grep -nE 'SystemLanguageModel|availability|supportsLocale|LanguageModelSession|respond' "$FM" 2>/dev/null | head -20
           } > "$OUT" 2>&1
           cat "$OUT"
       - name: Publish the probe output
