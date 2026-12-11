@@ -16,6 +16,23 @@ jobs:
     runs-on: xcode-27
     steps:
       - uses: actions/checkout@v4
+      - name: Device build probe
+        continue-on-error: true
+        run: |
+          set +e
+          NEWEST=$(ls -d /Applications/Xcode*.app | sort -V | tail -1)
+          echo "using $NEWEST"
+          sudo xcode-select -s "$NEWEST"
+          xcodebuild -version
+          which xcodegen >/dev/null || brew install xcodegen
+          xcodegen generate > /tmp/gen2.log 2>&1
+          xcodebuild build -project LiveArabicTranslator.xcodeproj \
+            -scheme LiveArabicTranslator \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath /tmp/probe-device CODE_SIGNING_ALLOWED=NO \
+            > /tmp/devicebuild.log 2>&1
+          echo "device build rc=$?"
+          grep -E 'error:|BUILD FAILED|BUILD SUCCEEDED' /tmp/devicebuild.log | head -20
       - name: Simulator build probe
         continue-on-error: true
         run: |
@@ -57,6 +74,8 @@ jobs:
             else
               echo "no ScreenCaptureKit headers in the iOS SDK"
             fi
+            echo "=== device build (newest Xcode) ==="
+            grep -E 'error:|BUILD FAILED|BUILD SUCCEEDED|rc=' /tmp/devicebuild.log 2>/dev/null | head -20
             echo "=== simulator build ==="
             grep -E 'error:|BUILD FAILED|TEST BUILD SUCCEEDED|rc=' /tmp/simbuild.log 2>/dev/null | head -20
           } > "$OUT" 2>&1
