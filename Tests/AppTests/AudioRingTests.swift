@@ -36,6 +36,20 @@ final class AudioRingTests: XCTestCase {
         XCTAssertEqual(segments[1].length, 50)
     }
 
+    func testSegmentsCoverTheWholeBufferInOrder() {
+        // Writing 100 frames starting at 950 must land 50 at 950 and 50 at 0, in that order.
+        let segments = RingCursor.segments(start: 950, count: 100, capacity: 1000)
+        var source = 0
+        var landed: [(offset: Int, length: Int, source: Int)] = []
+        for segment in segments {
+            landed.append((segment.offset, segment.length, source))
+            source += segment.length
+        }
+        XCTAssertEqual(landed.map(\.source), [0, 50])
+        XCTAssertEqual(landed.map(\.offset), [950, 0])
+        XCTAssertEqual(source, 100)
+    }
+
     func testOneMinuteOfAudioFitsTheRing() {
         XCTAssertEqual(AudioRing.capacityFrames, 960_000)
         XCTAssertEqual(AudioRing.sampleRate, 16_000)

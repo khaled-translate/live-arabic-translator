@@ -100,9 +100,10 @@ public final class AudioRingWriter {
     public func write(_ buffer: UnsafeBufferPointer<Float>) {
         guard let base = buffer.baseAddress, buffer.count > 0 else { return }
         let write = currentWrite
+        var sourceOffset = 0
         for segment in RingCursor.segments(start: write, count: buffer.count, capacity: AudioRing.capacityFrames) {
-            (samples + segment.offset).update(from: base.advanced(by: segment.offset == 0 ? 0 : buffer.count - segment.length),
-                                             count: segment.length)
+            (samples + segment.offset).update(from: base.advanced(by: sourceOffset), count: segment.length)
+            sourceOffset += segment.length
         }
         setWrite(write + UInt64(buffer.count))
         stamp()
