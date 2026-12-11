@@ -9,39 +9,20 @@ struct ContentView: View {
             List {
                 Section {
                     HStack(spacing: 14) {
-                        BroadcastPickerView()
+                        Image(systemName: "mic.fill")
+                            .font(.title2)
                             .frame(width: 44, height: 44)
-                            .accessibilityIdentifier("broadcastPicker")
                         VStack(alignment: .leading, spacing: 4) {
-                            Text("Start system capture")
+                            Text("Speak, and the Arabic caption appears")
                                 .font(.headline)
-                            Text("Tap the button, pick Live Arabic Capture, then open the video app you want translated.")
+                            Text("Press start, hold the phone near the video and turn its volume up.")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
                     }
-                    if model.audioSource == .screen {
-                        Text(model.screenCaptureLine.isEmpty ? "…" : model.screenCaptureLine)
-                            .font(.callout)
-                            .foregroundStyle(.secondary)
-                            .accessibilityIdentifier("screenCaptureState")
-                        Button("جرّب بدون منتقي الشاشة") {
-                            model.tryScreenCaptureWithoutPicker()
-                        }
-                        .font(.callout)
-                        .accessibilityIdentifier("screenCaptureFallback")
-                    }
-                    if model.audioSource == .broadcast {
-                        Text(model.broadcastConnections == 0
-                             ? "البث مش واصل. اضغط الزر فوق وشغّل البث من مركز التحكم"
-                             : "البث واصل وشغال")
-                            .font(.callout)
-                            .foregroundStyle(model.broadcastConnections == 0 ? .orange : .green)
-                            .accessibilityIdentifier("broadcastState")
-                    }
                     LabeledContent("Audio frames", value: "\(model.framesReceived)")
                 } header: {
-                    Text("Capture (broadcast is the primary source)")
+                    Text("Microphone")
                 }
 
                 Section {
@@ -56,15 +37,6 @@ struct ContentView: View {
                     }
                     .accessibilityIdentifier("sourceLanguagePicker")
                     LabeledContent("Listening in", value: model.activeLanguage.uppercased())
-                    Picker("Audio source", selection: Binding(
-                        get: { model.audioSource },
-                        set: { model.setAudioSource($0, reason: "picker") }
-                    )) {
-                        ForEach(SessionViewModel.AudioSource.captureSources) { source in
-                            Text(source.title).tag(source)
-                        }
-                    }
-                    .accessibilityIdentifier("audioSourcePicker")
                 } header: {
                     Text("Language")
                 } footer: {
@@ -96,11 +68,19 @@ struct ContentView: View {
                     Text("Uses a Picture in Picture window, the only way iOS lets an app stay on top of Instagram, TikTok or YouTube. Keep this app open until the floating window appears; after that it keeps running while you watch something else.")
                 }
 
-                Section("Diagnosis") {
+                Section {
+                    NavigationLink("مصدر الصوت") {
+                        CaptureSourceView(model: model)
+                    }
+                    .accessibilityIdentifier("captureSourceLink")
                     NavigationLink("مختبر الصوت: وين يوقف النص") {
                         AudioLabView(lab: model.lab)
                     }
                     .accessibilityIdentifier("audioLabLink")
+                } header: {
+                    Text("Diagnosis")
+                } footer: {
+                    Text("The microphone is the source. The other capture paths are here for testing and are not needed for a session.")
                 }
 
                 Section("Live captions") {
@@ -157,5 +137,61 @@ private struct DeviceStatusSection: View {
             LabeledContent("On-device speech", value: onDeviceSpeech ? "Yes" : "No")
             LabeledContent("Arabic translation", value: translator.availabilityText)
         }
+    }
+}
+
+/// Everything that is not the microphone lives here, so the first screen stays one thing.
+private struct CaptureSourceView: View {
+    @ObservedObject var model: SessionViewModel
+
+    var body: some View {
+        List {
+            Section {
+                Picker("Audio source", selection: Binding(
+                    get: { model.audioSource },
+                    set: { model.setAudioSource($0, reason: "capture settings") }
+                )) {
+                    ForEach(SessionViewModel.AudioSource.captureSources) { source in
+                        Text(source.title).tag(source)
+                    }
+                }
+                .accessibilityIdentifier("audioSourcePicker")
+            } footer: {
+                Text("Screen capture and broadcast are the experimental paths. The microphone is the one that works today.")
+            }
+
+            if model.audioSource == .screen {
+                Section("Screen capture") {
+                    Text(model.screenCaptureLine.isEmpty ? "…" : model.screenCaptureLine)
+                        .font(.callout)
+                        .accessibilityIdentifier("screenCaptureState")
+                    Button("جرّب بدون منتقي الشاشة") {
+                        model.tryScreenCaptureWithoutPicker()
+                    }
+                    .font(.callout)
+                    .accessibilityIdentifier("screenCaptureFallback")
+                }
+            }
+
+            if model.audioSource == .broadcast {
+                Section("Broadcast") {
+                    HStack(spacing: 14) {
+                        BroadcastPickerView()
+                            .frame(width: 44, height: 44)
+                            .accessibilityIdentifier("broadcastPicker")
+                        Text("Start the system broadcast, then come back.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    Text(model.broadcastConnections == 0
+                         ? "البث مش واصل. اضغط الزر فوق وشغّل البث من مركز التحكم"
+                         : "البث واصل وشغال")
+                        .font(.callout)
+                        .foregroundStyle(model.broadcastConnections == 0 ? .orange : .green)
+                        .accessibilityIdentifier("broadcastState")
+                }
+            }
+        }
+        .navigationTitle("Audio source")
     }
 }

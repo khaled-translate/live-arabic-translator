@@ -80,14 +80,9 @@ final class SessionViewModel: ObservableObject {
 
     /// Broadcast app audio is the product; the microphone is the fallback for apps that cannot be
     /// broadcast or when the user does not want to start system capture.
-    static var defaultAudioSource: AudioSource {
-        #if targetEnvironment(simulator)
-        return .broadcast
-        #else
-        if #available(iOS 27.0, *) { return .screen }
-        return .broadcast
-        #endif
-    }
+    /// The microphone, because it is the only source that has actually produced a transcript on
+    /// his phone. Screen capture and broadcast stay in the app behind the capture settings.
+    static var defaultAudioSource: AudioSource { .microphone }
 
     enum AudioSource: String, CaseIterable, Identifiable {
         case screen
