@@ -51,8 +51,10 @@ public enum FileLog {
     /// The app calls this so the extension's lines reach the Documents copy a laptop can read.
     public static func mirrorGroupLogToDocuments() {
         guard let group = groupURL(), let documents = documentsURL() else { return }
-        guard let size = try? FileManager.default.attributesOfItem(atPath: group.path)[.size] as? Int, size > 0 else { return }
-        if let current = try? FileManager.default.attributesOfItem(atPath: documents.path)[.size] as? Int,
+        guard let groupAttributes = try? FileManager.default.attributesOfItem(atPath: group.path),
+              let size = groupAttributes[.size] as? Int, size > 0 else { return }
+        if let documentAttributes = try? FileManager.default.attributesOfItem(atPath: documents.path),
+           let current = documentAttributes[.size] as? Int,
            current == size {
             return
         }
@@ -63,8 +65,11 @@ public enum FileLog {
     /// Keep the file from growing without bound across a long session.
     public static func trimIfNeeded() {
         guard let group = groupURL() else { return }
-        guard let size = try? FileManager.default.attributesOfItem(atPath: group.path)[.size] as? Int, size > limit else { return }
+        guard let attributes = try? FileManager.default.attributesOfItem(atPath: group.path),
+              let size = attributes[.size] as? Int, size > limit else { return }
         let text = "log trimmed at \(stamp.string(from: Date()))\n"
-        try? text.data(using: .utf8)?.write(to: group, options: .atomic)
+        if let data = text.data(using: .utf8) {
+            try? data.write(to: group, options: .atomic)
+        }
     }
 }
