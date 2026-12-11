@@ -159,22 +159,7 @@ private struct CaptureSourceView: View {
                 .accessibilityIdentifier("audioSourcePicker")
             }
 
-            if model.audioSource == .screen {
-                Section("Screen capture") {
-                    Button("اختار التطبيق اللي بدك تترجمو") {
-                        model.presentScreenCapturePicker()
-                    }
-                    .accessibilityIdentifier("presentScreenPicker")
-                    Text(model.screenCaptureLine.isEmpty ? "…" : model.screenCaptureLine)
-                        .font(.callout)
-                        .accessibilityIdentifier("screenCaptureState")
-                    Button("جرّب بدون منتقي الشاشة") {
-                        model.tryScreenCaptureWithoutPicker()
-                    }
-                    .font(.callout)
-                    .accessibilityIdentifier("screenCaptureFallback")
-                }
-            }
+
 
             if model.audioSource == .broadcast {
                 Section("Broadcast") {

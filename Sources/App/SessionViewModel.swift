@@ -141,7 +141,7 @@ final class SessionViewModel: ObservableObject {
 
         /// Every path this build can take. Broadcast is first because it is the one that hears
         /// other apps; screen capture is the picker path and the microphone is the fallback.
-        static var captureSources: [AudioSource] { [.broadcast, .screen, .microphone] }
+        static var captureSources: [AudioSource] { [.broadcast, .microphone] }
     }
 
     init() {
@@ -463,9 +463,10 @@ final class SessionViewModel: ObservableObject {
         // The state row under the picker now reports the ring, not a socket connection that no
         // longer exists.
         broadcastConnections = attached ? 1 : 0
-        guard attached, audioSource != .broadcast else { return }
-        log("ring: the broadcast extension is writing right now (last write \(Int(age))s ago), so the source moves to broadcast")
-        setAudioSource(.broadcast, reason: "the ring is live")
+        if attached, audioSource != .broadcast {
+            // Say it, but never move the source behind his back.
+            log("ring: the broadcast extension is writing right now (last write \(Int(age))s ago), but the source is \(audioSource.title)")
+        }
     }
 
     private func startWatchdog() {
@@ -619,11 +620,19 @@ final class SessionViewModel: ObservableObject {
         }
     }
 
+    private var ringNumbers: String {
+        guard let reader = ringReader ?? ringProbe else { return "ما في ملف ring بعد" }
+        let bytes = reader.write * UInt64(MemoryLayout<Float>.size)
+        let age = reader.secondsSinceLastWrite
+        let since = age.isFinite ? "\(Int(age))s" : "أبداً"
+        return "الـring فيه \(bytes) بايت، آخر كتابة من الإضافة قبل \(since)"
+    }
+
     private var silentLine: String {
         switch audioSource {
         case .microphone: return "لا يصل صوت. ارفع الصوت وشغّل الفيديو"
         case .screen: return "لا يصل صوت. شغّل مشاركة الشاشة من مركز التحكم واختار التطبيق"
-        case .broadcast: return "لا يصل صوت. ابدأ البث من مركز التحكم واختر Live Arabic"
+        case .broadcast: return "لا يصل صوت. ابدأ البث من مركز التحكم واختر Live Arabic. \(ringNumbers)"
         }
     }
 
@@ -631,7 +640,7 @@ final class SessionViewModel: ObservableObject {
         switch audioSource {
         case .microphone: return "No sound has reached the microphone. Turn the volume up and play the video."
         case .screen: return "No audio has arrived from screen capture. Start it from Control Center and pick the app."
-        case .broadcast: return "No audio has arrived on port \(SharedConfig.audioPort). Start the broadcast from Control Center and choose Live Arabic."
+        case .broadcast: return "No audio has arrived on the ring (\(ringNumbers)). Start the broadcast from Control Center and choose Live Arabic Capture."
         }
     }
 
