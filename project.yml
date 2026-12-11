@@ -46,9 +46,8 @@ targets:
         product: WhisperKit
       - target: BroadcastExtension
         embed: true
-    # No broadcast extension: on iOS 27 the app captures with ScreenCaptureKit, and leaving the
-    # ReplayKit extension in the bundle lets the system start a broadcast instead of handing us
-    # the content picker. The extension delivered no audio on the field device either way.
+    # The broadcast extension is the product path: it writes the ring the app reads. The
+    # ScreenCaptureKit picker stays in the tree but is not offered in the UI.
 
   BroadcastExtension:
     type: app-extension

@@ -154,6 +154,10 @@ public final class AudioRingWriter {
         stamp()
     }
 
+    public var framesWritten: UInt64 {
+        UInt64(littleEndian: pointer.load(fromByteOffset: AudioRing.Slot.frames, as: UInt64.self))
+    }
+
     public func noteFrames(_ count: Int) {
         let frames = UInt64(littleEndian: pointer.load(fromByteOffset: AudioRing.Slot.frames, as: UInt64.self)) + UInt64(count)
         pointer.storeBytes(of: frames.littleEndian, toByteOffset: AudioRing.Slot.frames, as: UInt64.self)

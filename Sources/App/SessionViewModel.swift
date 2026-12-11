@@ -87,12 +87,25 @@ final class SessionViewModel: ObservableObject {
                 try? await Task.sleep(nanoseconds: 120_000_000)
                 guard let self else { return }
                 let samples = reader.readNew()
+                self.logRead(reader: reader, samples: samples.count)
                 if !samples.isEmpty {
                     let frame = AudioFrame(sampleRate: AudioRing.sampleRate, samples: samples)
                     await MainActor.run { self.handle(frame: frame, from: .broadcast) }
                 }
             }
         }
+    }
+
+    private var readLogTick = 0
+
+    /// The reading side of the ring, written to the file log so a laptop can show what the app
+    /// asked for and what it got, not only what the screen chose to display.
+    private func logRead(reader: AudioRingReader, samples: Int) {
+        readLogTick += 1
+        guard readLogTick % 15 == 0 || samples > 0 else { return }
+        let age = reader.secondsSinceLastWrite
+        let since = age.isFinite ? String(format: "%.1fs", age) : "never"
+        FileLog.write("app read: \(samples) samples, ring write \(reader.write), read \(reader.readPosition), buffers \(reader.buffers), frames \(reader.frames), last write \(since)")
     }
 
     private func stopRingReader() {
@@ -323,6 +336,9 @@ final class SessionViewModel: ObservableObject {
                 // The extension writes into the shared ring, so the app only has to read it, and a
                 // playback session keeps the app alive long enough to do that in the background.
                 log("audio session: \(transcriber.holdPlaybackSession())")
+                if let documents = FileLog.documentsURL() {
+                    log("log file: \(documents.path) (also copied from the app group container)")
+                }
                 if let container = AudioRing.containerURL() {
                     log("app group container: \(container.path)")
                 } else {
@@ -483,6 +499,8 @@ final class SessionViewModel: ObservableObject {
                 guard let self, self.isRunning else { return }
                 self.updateAudioNotice()
                 self.checkRingAttachment()
+                FileLog.mirrorGroupLogToDocuments()
+                FileLog.trimIfNeeded()
                 if self.audioSource == .screen { self.screenCaptureLine = self.screenAudio.stateLine }
                 self.pip.keepAlive()
                 self.statsTick += 1
@@ -770,6 +788,7 @@ final class SessionViewModel: ObservableObject {
     }
 
     private func log(_ message: String) {
+        FileLog.write("app: \(message)")
         statusLines.append(message)
         if statusLines.count > 30 {
             statusLines.removeFirst(statusLines.count - 30)
