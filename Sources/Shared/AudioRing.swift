@@ -162,8 +162,17 @@ public final class AudioRingReader {
         return Date().timeIntervalSince1970 - Double(stamp)
     }
 
-    /// New frames since the last read. A reader that joins mid-broadcast starts at the oldest
-    /// audio still in the ring instead of waiting for the next minute.
+    /// Where this reader is in the ring, for the state line.
+    public var readPosition: UInt64 { read }
+
+    /// Join at live audio. A reader that starts at the oldest audio still in the ring hands the
+    /// recogniser up to a minute of the past at once, which is not what a caption should show.
+    public func skipToLatest() {
+        started = true
+        read = write
+    }
+
+    /// New frames since the last read.
     public func readNew() -> [Float] {
         if !started {
             started = true

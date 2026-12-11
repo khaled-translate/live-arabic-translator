@@ -67,6 +67,9 @@ final class SessionViewModel: ObservableObject {
 
     /// The broadcast path: the extension writes into the shared ring and this reads it out.
     private var ringReader: AudioRingReader?
+    /// Opened even when the app is not reading the ring, so the app can tell a live broadcast
+    /// from a dead one without the user choosing anything.
+    private var ringProbe: AudioRingReader?
     private var ringTask: Task<Void, Never>?
 
     private func startRingReader() {
@@ -75,6 +78,7 @@ final class SessionViewModel: ObservableObject {
             log("broadcast ring: not available yet (the App Group is not in this build)")
             return
         }
+        reader.skipToLatest()
         ringReader = reader
         log("broadcast ring: reading from the shared container")
         ringTask?.cancel()
@@ -119,7 +123,7 @@ final class SessionViewModel: ObservableObject {
     /// broadcast or when the user does not want to start system capture.
     /// The microphone, because it is the only source that has actually produced a transcript on
     /// his phone. Screen capture and broadcast stay in the app behind the capture settings.
-    static var defaultAudioSource: AudioSource { .microphone }
+    static var defaultAudioSource: AudioSource { .broadcast }
 
     enum AudioSource: String, CaseIterable, Identifiable {
         case screen
@@ -130,14 +134,14 @@ final class SessionViewModel: ObservableObject {
         var title: String {
             switch self {
             case .screen: return "Screen capture (app audio)"
-            case .broadcast: return "Broadcast (not in this build)"
+            case .broadcast: return "بث النظام — كل التطبيقات"
             case .microphone: return "Microphone (fallback)"
             }
         }
 
-        /// The sources this build can actually offer. The broadcast extension is gone, so the
-        /// ReplayKit option is not shown: choosing it would wait for a socket nothing fills.
-        static var captureSources: [AudioSource] { [.screen, .microphone] }
+        /// Every path this build can take. Broadcast is first because it is the one that hears
+        /// other apps; screen capture is the picker path and the microphone is the fallback.
+        static var captureSources: [AudioSource] { [.broadcast, .screen, .microphone] }
     }
 
     init() {
@@ -431,6 +435,39 @@ final class SessionViewModel: ObservableObject {
 
     private var statsTick = 0
 
+    /// What the ring itself says. The socket counters that used to sit here described a path the
+    /// app no longer uses, and reading "0 frames" while the microphone was working confused
+    /// everyone who saw it.
+    private var ringStateLine: String {
+        guard let reader = ringReader ?? ringProbe else { return "ring: no ring file yet" }
+        let bytes = reader.write * UInt64(MemoryLayout<Float>.size)
+        let age = reader.secondsSinceLastWrite
+        let attached: String
+        if age.isFinite {
+            attached = age < 2 ? "extension attached, wrote \(Int(age))s ago" : "extension quiet for \(Int(age))s"
+        } else {
+            attached = "extension never wrote"
+        }
+        let position = ringReader == nil ? "not reading" : "reading from \(reader.readPosition)"
+        return "ring: \(bytes) bytes written, \(position), \(attached)"
+    }
+
+    /// The extension writes the ring whether or not the app is listening. A ring stamped within
+    /// the last two seconds means a broadcast is live right now, so the app should be reading it
+    /// instead of waiting for someone to pick the source by hand.
+    private func checkRingAttachment() {
+        if ringProbe == nil { ringProbe = AudioRingReader() }
+        guard let probe = ringProbe else { broadcastConnections = 0; return }
+        let age = probe.secondsSinceLastWrite
+        let attached = age.isFinite && age < 2
+        // The state row under the picker now reports the ring, not a socket connection that no
+        // longer exists.
+        broadcastConnections = attached ? 1 : 0
+        guard attached, audioSource != .broadcast else { return }
+        log("ring: the broadcast extension is writing right now (last write \(Int(age))s ago), so the source moves to broadcast")
+        setAudioSource(.broadcast, reason: "the ring is live")
+    }
+
     private func startWatchdog() {
         watchdog?.cancel()
         watchdog = Task { [weak self] in
@@ -438,7 +475,7 @@ final class SessionViewModel: ObservableObject {
                 try? await Task.sleep(nanoseconds: 1_500_000_000)
                 guard let self, self.isRunning else { return }
                 self.updateAudioNotice()
-                self.broadcastConnections = self.server.connectionCount
+                self.checkRingAttachment()
                 if self.audioSource == .screen { self.screenCaptureLine = self.screenAudio.stateLine }
                 self.pip.keepAlive()
                 self.statsTick += 1
@@ -449,7 +486,7 @@ final class SessionViewModel: ObservableObject {
                     let handedDelta = max(0, handed - self.lastHandedCount)
                     self.lastHandedCount = handed
                     self.noteWindowPeak(stats.peak)
-                    self.log("socket: \(stats.frames) frames, \(stats.bytes) bytes, peak \(String(format: "%.3f", stats.peak)) max \(String(format: "%.3f", stats.maxPeak)), \(stats.connections) conn | mic: \(mic.buffers) buffers, peak \(String(format: "%.3f", mic.peak)) max \(String(format: "%.3f", mic.maxPeak)) | source \(self.audioSource.title), session \(self.transcriber.sessionCategory) | speech: \(self.transcriber.appendedFrames) handed, \(self.transcriber.partialCount) partials, last result \(Int(self.transcriber.secondsSinceLastPartial))s ago, task \(self.transcriber.isRunning ? "running" : "stopped")")
+                    self.log("\(self.ringStateLine) | mic: \(mic.buffers) buffers, peak \(String(format: "%.3f", mic.peak)) | source \(self.audioSource.title), session \(self.transcriber.sessionCategory) | speech: \(self.transcriber.appendedFrames) handed, \(self.transcriber.partialCount) partials, last result \(Int(self.transcriber.secondsSinceLastPartial))s ago, task \(self.transcriber.isRunning ? "running" : "stopped")")
                     self.restartStalledRecognizer(handedDelta: handedDelta)
                 }
                 self.retryWithoutOnDeviceIfSilent()

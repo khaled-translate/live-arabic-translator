@@ -157,8 +157,6 @@ private struct CaptureSourceView: View {
                     }
                 }
                 .accessibilityIdentifier("audioSourcePicker")
-            } footer: {
-                Text("Screen capture and broadcast are the experimental paths. The microphone is the one that works today.")
             }
 
             if model.audioSource == .screen {
