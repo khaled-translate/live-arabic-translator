@@ -117,6 +117,18 @@ jobs:
                   print(f"refreshed {name} -> {wanted[name]} ({len(content)} b64 chars)")
                   found += 1
           print(f"profiles refreshed from the API: {found} of {len(wanted)}")
+          # Signing with the stored copies after a silent refresh failure would ship a build whose
+          # entitlement does not match the account, and the only symptom would be an empty ring on
+          # the phone. Fail here instead, and say which profile is short.
+          if found != len(wanted):
+              raise SystemExit(f"refused to continue: only {found} of {len(wanted)} profiles were refreshed from the API")
+          for name, filename in wanted.items():
+              path = f"{out_dir}/{filename}"
+              check = subprocess.run(["security", "cms", "-D", "-i", path], capture_output=True)
+              text = check.stdout.decode(errors="replace")
+              if "group.com.khaledtranslate.livearabictranslator" not in text:
+                  raise SystemExit(f"refused to continue: {name} does not carry the app group")
+              print(f"verified {filename} carries the app group")
           PYEOF
           ls -l "$PDIR" || true
 
