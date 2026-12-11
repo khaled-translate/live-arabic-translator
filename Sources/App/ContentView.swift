@@ -69,6 +69,7 @@ struct ContentView: View {
                 }
 
                 Section {
+                    GeminiKeyRow()
                     NavigationLink("مصدر الصوت") {
                         CaptureSourceView(model: model)
                     }
@@ -197,5 +198,49 @@ private struct CaptureSourceView: View {
             }
         }
         .navigationTitle("Audio source")
+    }
+}
+
+/// Paste the Gemini key once. After that the row only says whether a key is saved, with a way to
+/// replace it; the key itself is never displayed again.
+private struct GeminiKeyRow: View {
+    @State private var draft = ""
+    @State private var editing = false
+    @State private var saved = GeminiKey.exists
+    @State private var error: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if saved && !editing {
+                HStack {
+                    Label("مفتاح Gemini محفوظ", systemImage: "checkmark.seal")
+                        .foregroundStyle(.green)
+                    Spacer()
+                    Button("تغيير") { editing = true }
+                        .accessibilityIdentifier("geminiKeyChange")
+                }
+            } else {
+                SecureField("الصق مفتاح Gemini", text: $draft)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .accessibilityIdentifier("geminiKeyField")
+                Button("احفظ المفتاح") {
+                    do {
+                        try GeminiKey.save(draft)
+                        draft = ""
+                        saved = GeminiKey.exists
+                        editing = false
+                        error = nil
+                    } catch {
+                        self.error = error.localizedDescription
+                    }
+                }
+                .disabled(draft.trimmingCharacters(in: .whitespaces).isEmpty)
+                .accessibilityIdentifier("geminiKeySave")
+            }
+            if let error {
+                Text(error).font(.caption).foregroundStyle(.red)
+            }
+        }
     }
 }
