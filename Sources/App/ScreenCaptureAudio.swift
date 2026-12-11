@@ -153,8 +153,21 @@ final class ScreenCaptureAudio: NSObject, ScreenAudioSource, SCStreamOutput, SCS
     /// the capture: 44.1 kHz stereo is what the broadcast path produced, 48 kHz mono is the
     /// configuration the headers recommend for audio-only streams.
     private func scheduleNoAudioRetry() {
-        DispatchQueue.main.asyncAfter(deadline: .now() + 8) { [weak self] in
-            guard let self, self.frameCount == 0, self.attempt < 1, let filter = self.lastFilter else { return }
+        // Silence and nothing at all are different failures, and the line has to say which:
+        // a source app that blocks capture delivers either no buffers or buffers of zeros, and
+        // that is not something our own code can fix.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 12) { [weak self] in
+            guard let self else { return }
+            if self.frameCount > 0, self.peak < 0.001 {
+                self.say("الصوت واصل بس ساكت. يمكن التطبيق يمنع مشاركة صوته")
+                return
+            }
+            guard self.frameCount == 0, self.attempt < 1, let filter = self.lastFilter else {
+                if self.frameCount == 0 {
+                    self.say("التطبيق ما بعت ولا صوت. يمكن يمنع مشاركة صوته أو الصوت مقفول")
+                }
+                return
+            }
             self.attempt += 1
             self.say("ما وصل ولا بفر خلال ٨ ثواني، بجرب ٤٤١٠٠ ستيريو")
             self.begin(filter: filter)
