@@ -24,6 +24,11 @@ final class AudioChunkServer {
     private var peak: Float = 0
     private var maxPeak: Float = 0
 
+    /// Live connections, so a source switch can say whether a broadcast is actually there.
+    var connectionCount: Int {
+        queue.sync { connections.count }
+    }
+
     /// Bytes and frames received since the last call, so a silent socket shows as zero.
     func takeStats() -> (bytes: Int, frames: Int, connections: Int, peak: Float, maxPeak: Float) {
         statsLock.lock(); defer { statsLock.unlock() }

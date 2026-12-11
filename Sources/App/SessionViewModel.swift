@@ -17,7 +17,11 @@ final class SessionViewModel: ObservableObject {
     @Published var sourceLanguage = SharedConfig.defaultSourceLanguage
     @Published var activeLanguage = SharedConfig.defaultSourceLanguage
     @Published var languageSupport: [LanguageSupport] = []
-    @Published var audioSource: AudioSource = .microphone
+    /// The capture source is decided once when the session starts. Only an explicit tap in the
+    /// picker changes it, and a change that arrives too soon after the last one is refused, so a
+    /// re-rendering view can never flip the source out from under the recogniser mid-session.
+    @Published private(set) var audioSource: AudioSource = .microphone
+    private var lastSourceChangeAt = Date.distantPast
 
     let translator = TranslationCoordinator()
     let pip = PiPManager()
@@ -230,8 +234,18 @@ final class SessionViewModel: ObservableObject {
         }
     }
 
-    func setAudioSource(_ source: AudioSource) {
+    /// The only way the capture source changes. Every call is logged with its reason, and a call
+    /// that would flip the source again within two seconds is refused: the first field log showed
+    /// the source being re-asserted every couple of seconds while the socket had no connection at
+    /// all, which starves the recogniser and freezes it.
+    func setAudioSource(_ source: AudioSource, reason: String = "view") {
         guard source != audioSource else { return }
+        let since = Date().timeIntervalSince(lastSourceChangeAt)
+        if since < 2 {
+            log("ignored audio source change to \(source.title) after \(String(format: "%.1f", since))s (from \(reason)); the source stays \(audioSource.title)")
+            return
+        }
+        lastSourceChangeAt = Date()
         audioSource = source
         broadcastFrames = 0
         microphoneRestarts = 0
@@ -239,12 +253,18 @@ final class SessionViewModel: ObservableObject {
         lastFrameAt = nil
         if source == .microphone {
             _ = microphone.start()
-            log("Audio source switched to the microphone")
+            log("Audio source switched to the microphone (from \(reason))")
         } else {
             microphone.stop()
-            log("Audio source switched to broadcast app audio")
+            log("Audio source switched to broadcast app audio (from \(reason)); the socket has \(server.connectionCount) connection(s)")
         }
         recognizerStalls = 0
+        // A source change leaves the recogniser holding a request that stopped receiving audio.
+        if isRunning {
+            do { try transcriber.start() } catch {
+                log("speech restart after the source change failed: \(error.localizedDescription)")
+            }
+        }
         refreshPlaceholder()
     }
 

@@ -39,7 +39,7 @@ struct ContentView: View {
                     LabeledContent("Listening in", value: model.activeLanguage.uppercased())
                     Picker("Audio source", selection: Binding(
                         get: { model.audioSource },
-                        set: { model.setAudioSource($0) }
+                        set: { model.setAudioSource($0, reason: "picker") }
                     )) {
                         ForEach(SessionViewModel.AudioSource.allCases) { source in
                             Text(source.title).tag(source)
