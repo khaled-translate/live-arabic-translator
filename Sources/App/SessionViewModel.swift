@@ -78,6 +78,11 @@ final class SessionViewModel: ObservableObject {
         screenAudio.startWithoutPicker()
     }
 
+    /// On iOS the picker has to be presented from inside the app.
+    func presentScreenCapturePicker() {
+        screenAudio.presentPicker()
+    }
+
     /// Broadcast app audio is the product; the microphone is the fallback for apps that cannot be
     /// broadcast or when the user does not want to start system capture.
     /// The microphone, because it is the only source that has actually produced a transcript on

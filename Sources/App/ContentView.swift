@@ -162,6 +162,10 @@ private struct CaptureSourceView: View {
 
             if model.audioSource == .screen {
                 Section("Screen capture") {
+                    Button("اختار التطبيق اللي بدك تترجمو") {
+                        model.presentScreenCapturePicker()
+                    }
+                    .accessibilityIdentifier("presentScreenPicker")
                     Text(model.screenCaptureLine.isEmpty ? "…" : model.screenCaptureLine)
                         .font(.callout)
                         .accessibilityIdentifier("screenCaptureState")

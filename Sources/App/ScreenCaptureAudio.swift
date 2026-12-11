@@ -10,6 +10,9 @@ protocol ScreenAudioSource: AnyObject {
     var stateLine: String { get }
     func start()
     func stop()
+    /// Show the system picker from inside the app: on iOS the picker has to be presented, marking
+    /// the app active alone only makes it available to Control Center.
+    func presentPicker()
     /// Start capturing without the system picker, for when the picker never answers.
     func startWithoutPicker()
 }
@@ -34,6 +37,10 @@ final class UnavailableScreenAudio: ScreenAudioSource {
     var stateLine: String { "مشاركة الشاشة مش متاحة على هذا النظام" }
 
     func stop() {}
+
+    func presentPicker() {
+        onLog?("screen capture: not available on this system")
+    }
 
     func startWithoutPicker() {
         onLog?("screen capture: not available on this system")
@@ -81,7 +88,7 @@ final class ScreenCaptureAudio: NSObject, ScreenAudioSource, SCStreamOutput, SCS
         picker.add(self)
         picker.isActive = true
         pickerIsActive = true
-        say("جاهز. افتح مركز التحكم وابدأ مشاركة الشاشة واختار التطبيق")
+        say("جاهز. اضغط زر اختيار التطبيق تحت")
     }
 
     func stop() {
@@ -141,6 +148,18 @@ final class ScreenCaptureAudio: NSObject, ScreenAudioSource, SCStreamOutput, SCS
                 self.scheduleNoAudioRetry()
             }
         }
+    }
+
+    /// Presenting is the part that was missing: `present` is available on iOS 27 even though
+    /// `presentPickerForStream:` is not, and without it the app only waits for Control Center.
+    func presentPicker() {
+        let picker = SCContentSharingPicker.shared
+        guard picker.isActive else {
+            say("لازم تبلش التسجيل أول")
+            return
+        }
+        say("عم يفتح منتقي الشاشة")
+        picker.present()
     }
 
     /// There is no way around the system picker on iOS: SCShareableContent is unavailable there,
