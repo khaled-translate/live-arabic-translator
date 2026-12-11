@@ -40,6 +40,7 @@ final class SessionViewModel: ObservableObject {
     private var sessionReleaseTried = false
     private var silentWindows = 0
     private var firstPartialLogged = false
+    private var recognizerStalls = 0
 
     enum AudioSource: String, CaseIterable, Identifiable {
         case microphone
@@ -188,6 +189,7 @@ final class SessionViewModel: ObservableObject {
         speechFallbackTried = false
         sessionReleaseTried = false
         silentWindows = 0
+        recognizerStalls = 0
         firstPartialLogged = false
         server.start()
         do {
@@ -220,6 +222,8 @@ final class SessionViewModel: ObservableObject {
             microphone.stop()
             log("Audio source switched to broadcast app audio")
         }
+        recognizerStalls = 0
+        refreshPlaceholder()
     }
 
     func stop() {
@@ -239,10 +243,10 @@ final class SessionViewModel: ObservableObject {
             pipActive = false
             return
         }
-        pip.start()
+        pip.start(placeholder: placeholderText)
         pipActive = pip.isActive
         pipError = pip.lastError
-        // The window opens with a "waiting for broadcast audio" line; replace it once audio is here.
+        // The window opens with a line for the source in use; replace it once audio is here.
         if pip.isActive, framesReceived > 0 { pip.show("وصل الصوت. عم يسمع…") }
         if let error = pip.lastError {
             log("Floating window: \(error)")
@@ -274,11 +278,34 @@ final class SessionViewModel: ObservableObject {
                 self.statsTick += 1
                 if self.statsTick % 3 == 0 {
                     let stats = self.server.takeStats()
+                    let mic = self.microphone.takeLevel()
                     self.noteWindowPeak(stats.peak)
-                    self.log("socket: \(stats.frames) frames, \(stats.bytes) bytes, peak \(String(format: "%.3f", stats.peak)) max \(String(format: "%.3f", stats.maxPeak)), \(stats.connections) conn, session \(self.transcriber.sessionCategory) | speech: \(self.transcriber.appendedFrames) handed, \(self.transcriber.partialCount) partials, task \(self.transcriber.isRunning ? "running" : "stopped")")
+                    self.log("socket: \(stats.frames) frames, \(stats.bytes) bytes, peak \(String(format: "%.3f", stats.peak)) max \(String(format: "%.3f", stats.maxPeak)), \(stats.connections) conn | mic: \(mic.buffers) buffers, peak \(String(format: "%.3f", mic.peak)) max \(String(format: "%.3f", mic.maxPeak)) | source \(self.audioSource.title), session \(self.transcriber.sessionCategory) | speech: \(self.transcriber.appendedFrames) handed, \(self.transcriber.partialCount) partials, last result \(Int(self.transcriber.secondsSinceLastPartial))s ago, task \(self.transcriber.isRunning ? "running" : "stopped")")
+                    self.restartStalledRecognizer(micPeak: mic.peak)
                 }
                 self.retryWithoutOnDeviceIfSilent()
             }
+        }
+    }
+
+    /// Real sound is arriving on the microphone but the recogniser has stopped answering.
+    /// An old partial count must not block this: the recogniser can stall after it has already
+    /// produced results, which is exactly what the first field log showed.
+    private func restartStalledRecognizer(micPeak: Float) {
+        guard audioSource == .microphone, isRunning, recognizerStalls < 4 else { return }
+        guard micPeak > 0.01 else { return }
+        guard transcriber.secondsSinceLastPartial > 6 else { return }
+        recognizerStalls += 1
+        let age = Int(transcriber.secondsSinceLastPartial)
+        log("speech: mic level \(String(format: "%.3f", micPeak)) but no result for \(age)s, restarting recognition (attempt \(recognizerStalls))")
+        if recognizerStalls >= 2, transcriber.preferOnDevice {
+            transcriber.preferOnDevice = false
+            log("speech: on-device recognition is not answering, switching to the server recogniser")
+        }
+        do {
+            try transcriber.start()
+        } catch {
+            log("speech restart failed: \(error.localizedDescription)")
         }
     }
 
@@ -298,6 +325,9 @@ final class SessionViewModel: ObservableObject {
     /// system and watch the peak. If it turns real, our own record session was starving the
     /// capture; if it stays zero, the capture was silent before this build too.
     private func noteWindowPeak(_ peak: Float) {
+        // The socket peak says nothing about the microphone, so in mic mode this watchdog would
+        // read an empty socket as silence and hand the session to playback, starving the mic.
+        guard audioSource == .broadcast else { return }
         if peak < 0.001 { silentWindows += 1 } else { silentWindows = 0 }
         guard !sessionReleaseTried, framesReceived > 0, silentWindows >= 2,
               Date().timeIntervalSince(startedAt) > 10 else { return }
@@ -310,7 +340,8 @@ final class SessionViewModel: ObservableObject {
     /// recogniser a clip the phone synthesises itself: that separates "the recogniser is not
     /// working" from "the captured audio is not speech". Then retry with on-device off.
     private func retryWithoutOnDeviceIfSilent() {
-        guard !speechFallbackTried, transcriber.appendedFrames > 100, transcriber.partialCount == 0,
+        guard !speechFallbackTried, transcriber.appendedFrames > 100,
+              transcriber.secondsSinceLastPartial > 25,
               Date().timeIntervalSince(startedAt) > 25 else { return }
         if sessionReleaseTried {
             speechFallbackTried = true
@@ -318,7 +349,7 @@ final class SessionViewModel: ObservableObject {
             return
         }
         speechFallbackTried = true
-        log("speech: \(transcriber.appendedFrames) frames handed over and no partial result; checking the recogniser")
+        log("speech: \(transcriber.appendedFrames) frames handed over and no result for \(Int(transcriber.secondsSinceLastPartial))s; checking the recogniser")
         transcriber.stop()
         Task { @MainActor in
             let check = await self.speechSelfCheck()
@@ -363,6 +394,18 @@ final class SessionViewModel: ObservableObject {
         return errorText.isEmpty ? "nothing recognized" : "error \(errorText)"
     }
 
+    private var placeholderText: String {
+        audioSource == .microphone
+            ? "عم يسمع من المايك… شغّل الفيديو بصوت عالي"
+            : "بانتظار صوت البث… ابدأ البث من مركز التحكم"
+    }
+
+    /// The window's waiting line must describe the source in use, not always the broadcast.
+    private func refreshPlaceholder() {
+        guard pip.isActive, !pip.hasCaption else { return }
+        pip.show(placeholderText)
+    }
+
     private func updateAudioNotice() {
         guard pip.isActive else { return }
         let now = Date()
@@ -377,10 +420,10 @@ final class SessionViewModel: ObservableObject {
                         : "No audio has arrived on port \(SharedConfig.audioPort). Start the broadcast from Control Center and choose Live Arabic.")
                 }
             } else if waited > 3 {
-                pip.show("بانتظار صوت البث…")
+                pip.show(audioSource == .microphone ? "بانتظار الصوت… شغّل الفيديو بصوت عالي" : "بانتظار صوت البث…")
             }
         } else if let last = lastFrameAt, now.timeIntervalSince(last) > 8 {
-            pip.show("توقف صوت البث. أوقف البث وأعد تشغيله")
+            pip.show(audioSource == .microphone ? "توقف الصوت. شغّل الفيديو من جديد" : "توقف صوت البث. أوقف البث وأعد تشغيله")
         }
     }
 
@@ -442,7 +485,7 @@ final class SessionViewModel: ObservableObject {
     private func updateCaption(id: UUID, arabic: String) {
         guard let index = captions.firstIndex(where: { $0.id == id }) else { return }
         captions[index].arabic = arabic
-        pip.show(arabic)
+        pip.showCaption(arabic)
         pipActive = pip.isActive
     }
 

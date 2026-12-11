@@ -16,6 +16,22 @@ final class MicrophoneCapture {
     private let monoFormat = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 16_000, channels: 1, interleaved: false)
     private(set) var isRunning = false
 
+    /// Real level of the audio the microphone is handing over. Without this the log could not
+    /// tell "the mic hears nothing" from "the recogniser ignores real sound".
+    private let levelLock = NSLock()
+    private var peak: Float = 0
+    private var maxPeak: Float = 0
+    private var bufferCount = 0
+
+    /// Peak since the last call, the session high-water mark, and buffers since the last call.
+    func takeLevel() -> (peak: Float, maxPeak: Float, buffers: Int) {
+        levelLock.lock(); defer { levelLock.unlock() }
+        let result = (peak, maxPeak, bufferCount)
+        peak = 0
+        bufferCount = 0
+        return result
+    }
+
     func start() -> Bool {
         guard !isRunning else { return true }
         let session = AVAudioSession.sharedInstance()
@@ -44,6 +60,7 @@ final class MicrophoneCapture {
             return false
         }
         isRunning = true
+        levelLock.lock(); peak = 0; maxPeak = 0; bufferCount = 0; levelLock.unlock()
         onLog?("microphone: listening at \(Int(format.sampleRate))Hz, \(format.channelCount) channel(s)")
         return true
     }
@@ -82,6 +99,16 @@ final class MicrophoneCapture {
         }
         guard error == nil, output.frameLength > 0, let channel = output.floatChannelData?[0] else { return }
         let samples = Array(UnsafeBufferPointer(start: channel, count: Int(output.frameLength)))
+        var windowPeak: Float = 0
+        for sample in samples {
+            let value = abs(sample)
+            if value > windowPeak { windowPeak = value }
+        }
+        levelLock.lock()
+        if windowPeak > peak { peak = windowPeak }
+        if windowPeak > maxPeak { maxPeak = windowPeak }
+        bufferCount += 1
+        levelLock.unlock()
         onFrame?(AudioFrame(sampleRate: monoFormat.sampleRate, samples: samples))
     }
 }

@@ -34,7 +34,17 @@ final class PiPManager: NSObject, ObservableObject {
 
     var isSupported: Bool { AVPictureInPictureController.isPictureInPictureSupported() }
 
-    func start() {
+    /// True once a real caption has been rendered, so a placeholder never overwrites one and a
+    /// waiting line is only refreshed while the window has nothing real to show.
+    private(set) var hasCaption = false
+
+    /// Renders a translated caption, as opposed to the window's waiting line.
+    func showCaption(_ text: String) {
+        hasCaption = true
+        show(text)
+    }
+
+    func start(placeholder: String? = nil) {
         guard isSupported else {
             lastError = "Picture in Picture is not available here."
             return
@@ -52,8 +62,8 @@ final class PiPManager: NSObject, ObservableObject {
         }
 
         if lastCaption.isEmpty {
-            // Never leave the window looking idle: say what it is waiting for.
-            show("بانتظار صوت البث… ابدأ البث من مركز التحكم")
+            // Never leave the window looking idle: say what the current source is waiting for.
+            show(placeholder ?? "بانتظار الصوت…")
         }
         lastError = nil
         guard let controller else {
@@ -76,6 +86,8 @@ final class PiPManager: NSObject, ObservableObject {
     func stop() {
         controller?.stopPictureInPicture()
         isActive = false
+        hasCaption = false
+        lastCaption = ""
     }
 
     func show(_ text: String) {

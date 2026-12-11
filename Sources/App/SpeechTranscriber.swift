@@ -28,9 +28,17 @@ final class SpeechTranscriber {
     private var handedFrames = 0
     private var partials = 0
     private var ended = false
+    private var lastPartialAt: Date?
+    private var startedAt = Date()
 
     var appendedFrames: Int { counterLock.lock(); defer { counterLock.unlock() }; return handedFrames }
     var partialCount: Int { counterLock.lock(); defer { counterLock.unlock() }; return partials }
+    /// Seconds since the recogniser last returned anything. Counted from the start when it has
+    /// returned nothing yet, so a stalled recogniser cannot hide behind an old count.
+    var secondsSinceLastPartial: TimeInterval {
+        counterLock.lock(); defer { counterLock.unlock() }
+        return Date().timeIntervalSince(lastPartialAt ?? startedAt)
+    }
     var isRunning: Bool { counterLock.lock(); defer { counterLock.unlock() }; return task != nil && !ended }
 
     /// Set false to fall back to server-based recognition when the on-device one stays silent.
@@ -101,13 +109,14 @@ final class SpeechTranscriber {
         self.request = request
         generation += 1
         let mine = generation
-        counterLock.lock(); handedFrames = 0; partials = 0; ended = false; counterLock.unlock()
+        counterLock.lock(); handedFrames = 0; partials = 0; ended = false
+        lastPartialAt = nil; startedAt = Date(); counterLock.unlock()
         onLog?("speech: listening in \(languageCode), on-device \(usesOnDeviceRecognition ? "yes" : "no"), permission \(SpeechTranscriber.describe(SFSpeechRecognizer.authorizationStatus())), \(session)")
 
         task = recognizer.recognitionTask(with: request) { [weak self] result, error in
             guard let self, self.generation == mine else { return }
             if let result {
-                self.counterLock.lock(); self.partials += 1; self.counterLock.unlock()
+                self.counterLock.lock(); self.partials += 1; self.lastPartialAt = Date(); self.counterLock.unlock()
                 let text = result.bestTranscription.formattedString
                 if result.isFinal {
                     self.onFinal?(text)
