@@ -9,20 +9,20 @@ struct ContentView: View {
             List {
                 Section {
                     HStack(spacing: 14) {
-                        Image(systemName: "mic.fill")
+                        Image(systemName: "dot.radiowaves.left.and.right")
                             .font(.title2)
                             .frame(width: 44, height: 44)
                         VStack(alignment: .leading, spacing: 4) {
-                            Text("Speak, and the Arabic caption appears")
+                            Text("Start the broadcast, and everything on screen gets Arabic captions")
                                 .font(.headline)
-                            Text("Press start, hold the phone near the video and turn its volume up.")
+                            Text("Control Center: press the record button, choose Live Arabic Capture, then come back here and press start. The microphone is under مصدر الصوت if you want to talk instead.")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
                     }
                     LabeledContent("Audio frames", value: "\(model.framesReceived)")
                 } header: {
-                    Text("Microphone")
+                    Text("Broadcast")
                 }
 
                 Section {

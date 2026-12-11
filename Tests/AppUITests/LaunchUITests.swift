@@ -7,7 +7,7 @@ final class LaunchUITests: XCTestCase {
         app.launch()
 
         XCTAssertTrue(app.staticTexts["Live Arabic"].waitForExistence(timeout: 30))
-        XCTAssertTrue(app.staticTexts["Speak, and the Arabic caption appears"].exists)
+        XCTAssertTrue(app.staticTexts["Start the broadcast, and everything on screen gets Arabic captions"].exists)
         XCTAssertTrue(app.descendants(matching: .any)["sourceLanguagePicker"].exists)
         XCTAssertTrue(app.descendants(matching: .any)["captureSourceLink"].exists)
         XCTAssertFalse(app.descendants(matching: .any)["broadcastPicker"].exists,
