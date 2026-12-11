@@ -10,6 +10,15 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+      - name: Cache build products
+        uses: actions/cache@v4
+        with:
+          path: |
+            build
+            ~/Library/Caches/org.swift.swiftpm
+          key: build-${{ hashFiles('project.yml') }}
+          restore-keys: build-
+
       - name: Install XcodeGen
         run: brew install xcodegen
       - name: Generate and build
