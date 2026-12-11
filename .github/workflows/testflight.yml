@@ -70,6 +70,56 @@ jobs:
             echo "profile app id: $(/usr/libexec/PlistBuddy -c 'Print :Entitlements:application-identifier' "$p.plist")"
           done
 
+      - name: Refresh the provisioning profiles from the API
+        env:
+          ASC_KEY_B64: ${{ secrets.ASC_KEY_B64 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          set -euo pipefail
+          # The stored profile secrets go stale the moment a capability is added to an app id.
+          # The API key we already have can fetch the current profiles, so the build signs with
+          # what the account says today rather than with a copy from months ago.
+          printf '%s' "$ASC_KEY_B64" | tr -d '\r\n ' | openssl base64 -d -A -out "$RUNNER_TEMP/asc.p8"
+          PDIR="$HOME/Library/MobileDevice/Provisioning Profiles"
+          python3 - "$RUNNER_TEMP/asc.p8" "$PDIR" <<'PYEOF'
+          import base64, json, os, subprocess, sys, time, urllib.request, urllib.error
+          key_path, out_dir = sys.argv[1], sys.argv[2]
+          key_id, issuer = os.environ["ASC_KEY_ID"], os.environ["ASC_ISSUER_ID"]
+          def b64u(b): return base64.urlsafe_b64encode(b).rstrip(b"=").decode()
+          h = b64u(json.dumps({"alg":"ES256","kid":key_id,"typ":"JWT"}).encode())
+          now = int(time.time())
+          p = b64u(json.dumps({"iss":issuer,"iat":now,"exp":now+900,"aud":"appstoreconnect-v1"}).encode())
+          der = subprocess.run(["openssl","dgst","-sha256","-sign",key_path,"-binary"], input=f"{h}.{p}".encode(), capture_output=True, check=True).stdout
+          i = 2 if der[1] < 0x80 else 3
+          def read_int(b, i):
+              ln = b[i+1]; return b[i+2:i+2+ln].lstrip(b"\x00"), i+2+ln
+          r, i = read_int(der, i); s, i = read_int(der, i)
+          token = h + "." + p + "." + b64u(r.rjust(32, bytes(1)) + s.rjust(32, bytes(1)))
+          def call(path):
+              req = urllib.request.Request("https://api.appstoreconnect.apple.com" + path, headers={"Authorization": "Bearer " + token})
+              with urllib.request.urlopen(req, timeout=40) as resp:
+                  return json.loads(resp.read().decode())
+          wanted = {
+              "CI App Store com.khaledtranslate.livearabictranslator": "app.mobileprovision",
+              "CI App Store com.khaledtranslate.livearabictranslator.broadcast": "ext.mobileprovision",
+          }
+          data = call("/v1/profiles?limit=200")
+          found = 0
+          for entry in data.get("data", []):
+              name = entry["attributes"].get("name")
+              if name in wanted:
+                  content = entry["attributes"].get("profileContent")
+                  if not content:
+                      continue
+                  path = f"{out_dir}/{wanted[name]}"
+                  open(path, "wb").write(base64.b64decode(content))
+                  print(f"refreshed {name} -> {wanted[name]} ({len(content)} b64 chars)")
+                  found += 1
+          print(f"profiles refreshed from the API: {found} of {len(wanted)}")
+          PYEOF
+          ls -l "$PDIR" || true
+
       - name: Build, sign and upload
         env:
           ASC_KEY_B64: ${{ secrets.ASC_KEY_B64 }}
