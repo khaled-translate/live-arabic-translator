@@ -180,17 +180,24 @@ jobs:
             -exportPath "$RUNNER_TEMP/export"
           ls -l "$RUNNER_TEMP/export"
 
-          # What the signed bundle actually carries, for the app and for the extension. The two
-          # entitlement dicts must name the same app group, or the ring file lands in two
-          # different containers and the app reads an empty ring forever.
-          {
-            for B in "$RUNNER_TEMP/export/Payload/LiveArabicTranslator.app" \
-                     "$RUNNER_TEMP/export/Payload/LiveArabicTranslator.app/PlugIns/LiveArabicTranslatorBroadcast.appex"; do
-              echo "== $B"
-              /usr/bin/codesign -d --entitlements :- "$B" 2>/dev/null || echo "codesign could not read $B"
-              echo
-            done
-          } > "$RUNNER_TEMP/entitlements.txt" || true
+          # What the signed bundle actually carries. xcodebuild leaves the app packed inside the
+          # .ipa, so unpack it and read the entitlements off the real app and the real appex.
+          ENT_DIR="$RUNNER_TEMP/ent"
+          rm -rf "$ENT_DIR"; mkdir -p "$ENT_DIR"
+          IPA_ENT=$(find "$RUNNER_TEMP/export" -maxdepth 1 -name "*.ipa" | head -1)
+          if [ -n "$IPA_ENT" ]; then
+            /usr/bin/unzip -q -o "$IPA_ENT" -d "$ENT_DIR" || true
+            {
+              for B in "$ENT_DIR/Payload/LiveArabicTranslator.app" \
+                       "$ENT_DIR/Payload/LiveArabicTranslator.app/PlugIns/"*.appex; do
+                echo "== $B"
+                /usr/bin/codesign -d --entitlements :- "$B" 2>&1 | head -60
+                echo
+              done
+            } > "$RUNNER_TEMP/entitlements.txt" 2>&1 || true
+          else
+            echo "no ipa was produced in this run" > "$RUNNER_TEMP/entitlements.txt"
+          fi
           cat "$RUNNER_TEMP/entitlements.txt" || true
 
           APP_PLIST="$RUNNER_TEMP/App.xcarchive/Products/Applications/LiveArabicTranslator.app/Info.plist"
@@ -215,7 +222,8 @@ jobs:
           git config user.email "instinct@users.noreply.github.com"
           git checkout --orphan signing-log-tmp || true
           git rm -rf . > /dev/null 2>&1 || true
-          cp "$RUNNER_TEMP/entitlements.txt" ./entitlements.txt 2>/dev/null || echo "no entitlement dump" > ./entitlements.txt
+          true
+          if [ -f "$RUNNER_TEMP/entitlements.txt" ]; then cp "$RUNNER_TEMP/entitlements.txt" ./entitlements.txt; else echo "no entitlement dump" > ./entitlements.txt; fi
           git add -f entitlements.txt
           git commit -m "Signed entitlements $(date -u +%Y-%m-%dT%H:%M:%SZ)" || true
           git push -f origin signing-log-tmp:signing-log || true
