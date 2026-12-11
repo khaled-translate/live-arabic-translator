@@ -51,19 +51,49 @@ final class SessionViewModel: ObservableObject {
     private let stallPolicy = RecognizerStallPolicy()
     /// The field diagnosis: file transcript against captured-sample transcript.
     let lab = AudioLab()
+    /// The iOS 27 capture path. Created on first use so older systems never touch it.
+    @available(iOS 27.0, *)
+    private lazy var screenCapture: ScreenCaptureAudio = {
+        let capture = ScreenCaptureAudio()
+        capture.onFrame = { [weak self] frame in
+            Task { @MainActor in self?.handle(frame: frame, from: .screen) }
+        }
+        capture.onLog = { [weak self] message in
+            Task { @MainActor in self?.log(message) }
+        }
+        return capture
+    }()
+
+    private func startScreenCapture() {
+        guard #available(iOS 27.0, *) else {
+            log("screen capture needs iOS 27; use the broadcast instead")
+            return
+        }
+        screenCapture.start()
+    }
+
+    private func stopScreenCapture() {
+        guard #available(iOS 27.0, *) else { return }
+        screenCapture.stop()
+    }
 
     /// Broadcast app audio is the product; the microphone is the fallback for apps that cannot be
     /// broadcast or when the user does not want to start system capture.
-    static let defaultAudioSource: AudioSource = .broadcast
+    static var defaultAudioSource: AudioSource {
+        if #available(iOS 27.0, *) { return .screen }
+        return .broadcast
+    }
 
     enum AudioSource: String, CaseIterable, Identifiable {
+        case screen
         case broadcast
         case microphone
 
         var id: String { rawValue }
         var title: String {
             switch self {
-            case .broadcast: return "Broadcast (app audio)"
+            case .screen: return "Screen capture (app audio)"
+            case .broadcast: return "Broadcast (app audio, older iOS)"
             case .microphone: return "Microphone (fallback)"
             }
         }
@@ -243,8 +273,10 @@ final class SessionViewModel: ObservableObject {
             isRunning = true
             if audioSource == .microphone {
                 _ = microphone.start()
+            } else if audioSource == .screen {
+                startScreenCapture()
             }
-            log("Audio source: \(audioSource == .microphone ? "microphone - the phone hears the video out loud" : "broadcast app audio")")
+            log("Audio source: \(audioSource.title)")
             lab.language = activeLanguage
             onDeviceSpeech = transcriber.usesOnDeviceRecognition
             log("Source language: \(activeLanguage) (\(sourceLanguage == "auto" ? "auto-detect on" : "fixed by you"))")
@@ -273,9 +305,15 @@ final class SessionViewModel: ObservableObject {
         framesReceived = 0
         lastFrameAt = nil
         if source == .microphone {
+            stopScreenCapture()
             _ = microphone.start()
             log("Audio source switched to the microphone (from \(reason))")
+        } else if source == .screen {
+            microphone.stop()
+            startScreenCapture()
+            log("Audio source switched to screen capture (from \(reason))")
         } else {
+            stopScreenCapture()
             microphone.stop()
             let connections = server.connectionCount
             log("Audio source switched to broadcast app audio (from \(reason)); the socket has \(connections) connection(s)")
@@ -296,6 +334,7 @@ final class SessionViewModel: ObservableObject {
 
     func stop() {
         microphone.stop()
+        stopScreenCapture()
         isRunning = false
         watchdog?.cancel()
         watchdog = nil
@@ -480,9 +519,43 @@ final class SessionViewModel: ObservableObject {
     }
 
     private var placeholderText: String {
-        audioSource == .microphone
-            ? "عم يسمع من المايك… شغّل الفيديو بصوت عالي"
-            : "بانتظار صوت البث… ابدأ البث من مركز التحكم"
+        switch audioSource {
+        case .microphone: return "عم يسمع من المايك… شغّل الفيديو بصوت عالي"
+        case .screen: return "بانتظار صوت التطبيق… شغّل مشاركة الشاشة من مركز التحكم"
+        case .broadcast: return "بانتظار صوت البث… ابدأ البث من مركز التحكم"
+        }
+    }
+
+    private var silentLine: String {
+        switch audioSource {
+        case .microphone: return "لا يصل صوت. ارفع الصوت وشغّل الفيديو"
+        case .screen: return "لا يصل صوت. شغّل مشاركة الشاشة من مركز التحكم واختار التطبيق"
+        case .broadcast: return "لا يصل صوت. ابدأ البث من مركز التحكم واختر Live Arabic"
+        }
+    }
+
+    private var silentLog: String {
+        switch audioSource {
+        case .microphone: return "No sound has reached the microphone. Turn the volume up and play the video."
+        case .screen: return "No audio has arrived from screen capture. Start it from Control Center and pick the app."
+        case .broadcast: return "No audio has arrived on port \(SharedConfig.audioPort). Start the broadcast from Control Center and choose Live Arabic."
+        }
+    }
+
+    private var waitingLine: String {
+        switch audioSource {
+        case .microphone: return "بانتظار الصوت… شغّل الفيديو بصوت عالي"
+        case .screen: return "لازم تشغّل مشاركة الشاشة من مركز التحكم أول"
+        case .broadcast: return "لازم تشغّل البث من مركز التحكم (Start) أول"
+        }
+    }
+
+    private var stoppedLine: String {
+        switch audioSource {
+        case .microphone: return "توقف الصوت. شغّل الفيديو من جديد"
+        case .screen: return "توقف صوت التطبيق. أوقف مشاركة الشاشة وشغّلها من جديد"
+        case .broadcast: return "توقف صوت البث. أوقف البث وأعد تشغيله"
+        }
     }
 
     /// The window's waiting line must describe the source in use, not always the broadcast.
@@ -497,20 +570,16 @@ final class SessionViewModel: ObservableObject {
         if framesReceived == 0 {
             let waited = now.timeIntervalSince(startedAt)
             if waited > 15 {
-                pip.show(audioSource == .microphone ? "لا يصل صوت. ارفع الصوت وشغّل الفيديو" : "لا يصل صوت. ابدأ البث من مركز التحكم واختر Live Arabic")
+                pip.show(silentLine)
                 if !warnedAboutSilence {
                     warnedAboutSilence = true
-                    log(audioSource == .microphone
-                        ? "No sound has reached the microphone. Turn the volume up and play the video."
-                        : "No audio has arrived on port \(SharedConfig.audioPort). Start the broadcast from Control Center and choose Live Arabic.")
+                    log(silentLog)
                 }
             } else if waited > 3 {
-                pip.show(audioSource == .microphone
-                         ? "بانتظار الصوت… شغّل الفيديو بصوت عالي"
-                         : "لازم تشغّل البث من مركز التحكم (Start) أول")
+                pip.show(waitingLine)
             }
         } else if let last = lastFrameAt, now.timeIntervalSince(last) > 8 {
-            pip.show(audioSource == .microphone ? "توقف الصوت. شغّل الفيديو من جديد" : "توقف صوت البث. أوقف البث وأعد تشغيله")
+            pip.show(stoppedLine)
         } else if !pip.hasCaption {
             // Audio is arriving and there is no caption yet: the window must describe the source
             // in use, not keep whatever line it opened with.
@@ -520,7 +589,7 @@ final class SessionViewModel: ObservableObject {
 
     private func handle(frame: AudioFrame, from source: AudioSource) {
         // The audio lab records the broadcast whether or not a session is running.
-        if source == .broadcast { lab.write(frame) }
+        if source != .microphone { lab.write(frame) }
         guard isRunning else { return }
         guard source == audioSource else {
             if source == .broadcast {
@@ -534,7 +603,7 @@ final class SessionViewModel: ObservableObject {
         framesReceived += 1
         lastFrameAt = Date()
         if framesReceived == 1 {
-            log("First frame from the broadcast: \(frame.samples.count) samples at \(Int(frame.sampleRate))Hz")
+            log("First frame from \(source.title): \(frame.samples.count) samples at \(Int(frame.sampleRate))Hz")
             if !pip.isActive {
                 toggleFloatingCaptions()
                 log("Audio arrived, asked for the floating window")

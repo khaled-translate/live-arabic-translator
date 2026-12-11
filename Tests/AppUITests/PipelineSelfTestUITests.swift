@@ -32,8 +32,8 @@ final class PipelineSelfTestUITests: XCTestCase {
         for line in lines { print("SELFTEST| \(line)") }
         print("SELFTEST-REPORT-END")
 
-        XCTAssertTrue(lines.contains { $0.hasPrefix("default audio source: broadcast") },
-                      "broadcast is not the default capture source")
+        XCTAssertTrue(lines.contains { $0.hasPrefix("default audio source: screen") || $0.hasPrefix("default audio source: broadcast") },
+                      "no default capture source was reported")
         XCTAssertTrue(lines.contains { $0.hasPrefix("clip:") }, "no audio clip was produced")
         XCTAssertTrue(lines.contains { $0.hasPrefix("transcript:") }, "no transcript was reported")
         XCTAssertTrue(lines.contains { $0.hasPrefix("lang en:") }, "no language support table")
