@@ -20,15 +20,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Cache Swift packages and build products
+      # Packages only. Caching derived data as well made the job longer, not shorter: the save
+      # step uploads gigabytes at the end of a job that is already close to the wall.
+      - name: Cache Swift packages
         uses: actions/cache@v4
         with:
           path: |
             ~/Library/Caches/org.swift.swiftpm
             ~/Library/org.swift.swiftpm
-            ~/dd
-          key: dd-${{ hashFiles('project.yml') }}
-          restore-keys: dd-
+          key: swiftpm-${{ hashFiles('project.yml') }}
 
       - name: Select the newest Xcode
         run: |
@@ -177,7 +177,7 @@ jobs:
             -configuration Release \
             -destination "generic/platform=iOS" \
             -archivePath "$RUNNER_TEMP/App.xcarchive" \
-            -derivedDataPath "$HOME/dd" \
+            -derivedDataPath "$RUNNER_TEMP/dd" \
             DEVELOPMENT_TEAM=58WV3266ZW \
             CODE_SIGN_STYLE=Manual \
             CODE_SIGN_IDENTITY="Apple Distribution" \
