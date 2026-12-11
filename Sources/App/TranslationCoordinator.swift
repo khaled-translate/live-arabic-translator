@@ -96,6 +96,34 @@ final class TranslationCoordinator: ObservableObject {
                             completion: @escaping (String) -> Void,
                             failure: @escaping (String) -> Void) {
         let masked = ProfanityMap.shared.mask(text)
+        let key = (try? GeminiKey.read()) ?? ""
+        guard !key.isEmpty else {
+            enqueue(masked: masked, completion: completion, failure: failure)
+            return
+        }
+        // Two passes on purpose: Apple's literal line lands first so the caption is never behind
+        // the video, and Gemini's Levantine line replaces it on the same caption when it arrives.
+        enqueue(masked: masked, completion: { [weak self] literal in
+            completion(literal)
+            Task { @MainActor in
+                guard let self else { return }
+                let started = Date()
+                do {
+                    let result = try await GeminiTranslator().translate(masked.text, key: key)
+                    let seconds = Date().timeIntervalSince(started)
+                    self.note(String(format: "gemini: %.2fs for %d chars (model %@)",
+                                     seconds, masked.text.count, GeminiTranslator.workingModel ?? "?"))
+                    completion(ProfanityMap.shared.restore(result.arabic, tokens: masked.tokens))
+                } catch {
+                    self.note("gemini failed, keeping the literal line: \(error.localizedDescription)")
+                }
+            }
+        }, failure: failure)
+    }
+
+    private func enqueue(masked: (text: String, tokens: [String: String]),
+                         completion: @escaping (String) -> Void,
+                         failure: @escaping (String) -> Void) {
         queue.append(PendingTranslation(text: masked.text,
                                         tokens: masked.tokens,
                                         completion: completion,
