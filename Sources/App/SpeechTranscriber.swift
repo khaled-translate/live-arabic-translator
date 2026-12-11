@@ -136,6 +136,22 @@ final class SpeechTranscriber {
 
     /// Gives the audio route back to the system, to test whether our record-capable session is
     /// what keeps the captured app's audio silent.
+    /// Keeps the app alive in the background while a broadcast runs: a deactivated session lets
+    /// iOS suspend the app, and a suspended app cannot hold the socket the extension sends to.
+    /// Playback with mixing does not touch the capture and keeps the process running.
+    func holdPlaybackSession() -> String {
+        managesAudioSession = false
+        let session = AVAudioSession.sharedInstance()
+        let before = session.category.rawValue
+        do {
+            try session.setCategory(.playback, mode: .default, options: [.mixWithOthers])
+            try session.setActive(true)
+            return "playback session held (was \(before))"
+        } catch {
+            return "session stayed \(before), could not hold playback: \(error.localizedDescription)"
+        }
+    }
+
     /// Hands the audio session back before capturing another app's audio: a record-category
     /// session can take the route the capture needs, and buffer-based recognition does not need it.
     func stopManagingAudioSession() -> String {

@@ -283,11 +283,15 @@ final class SessionViewModel: ObservableObject {
             if audioSource == .microphone {
                 transcriber.managesAudioSession = true
                 _ = microphone.start()
+            } else if audioSource == .broadcast {
+                // The extension sends over a socket to this app, so the app has to stay alive in
+                // the background. A playback session does that without taking the capture route.
+                log("audio session: \(transcriber.holdPlaybackSession())")
             } else {
-                // Capturing another app's audio must not hold a record session: it can take the
-                // route the capture needs, and the field log showed PlayAndRecord while capturing.
+                // Screen capture does not need a record session either, and the field log showed
+                // PlayAndRecord while capturing, which can take the route the capture needs.
                 log("audio session: \(transcriber.stopManagingAudioSession())")
-                if audioSource == .screen { startScreenCapture() }
+                startScreenCapture()
             }
             log("Audio source: \(audioSource.title)")
             lab.language = activeLanguage
@@ -330,6 +334,7 @@ final class SessionViewModel: ObservableObject {
         } else {
             stopScreenCapture()
             microphone.stop()
+            log("audio session: \(transcriber.holdPlaybackSession())")
             let connections = server.connectionCount
             log("Audio source switched to broadcast app audio (from \(reason)); the socket has \(connections) connection(s)")
             if connections == 0 {
