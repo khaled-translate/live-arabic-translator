@@ -168,6 +168,19 @@ jobs:
             -exportPath "$RUNNER_TEMP/export"
           ls -l "$RUNNER_TEMP/export"
 
+          # What the signed bundle actually carries, for the app and for the extension. The two
+          # entitlement dicts must name the same app group, or the ring file lands in two
+          # different containers and the app reads an empty ring forever.
+          {
+            for B in "$RUNNER_TEMP/export/Payload/LiveArabicTranslator.app" \
+                     "$RUNNER_TEMP/export/Payload/LiveArabicTranslator.app/PlugIns/LiveArabicTranslatorBroadcast.appex"; do
+              echo "== $B"
+              /usr/bin/codesign -d --entitlements :- "$B" 2>/dev/null || echo "codesign could not read $B"
+              echo
+            done
+          } > "$RUNNER_TEMP/entitlements.txt" || true
+          cat "$RUNNER_TEMP/entitlements.txt" || true
+
           APP_PLIST="$RUNNER_TEMP/App.xcarchive/Products/Applications/LiveArabicTranslator.app/Info.plist"
           BUILT_ID=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP_PLIST")
           BUILT_NAME=$(/usr/libexec/PlistBuddy -c "Print :CFBundleDisplayName" "$APP_PLIST" 2>/dev/null || echo "LiveArabicTranslator")
@@ -181,6 +194,19 @@ jobs:
           echo "uploading $IPA"
           xcrun altool --upload-app --type ios -f "$IPA" \
             --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID" --verbose
+
+      - name: Publish the signed entitlements
+        if: always()
+        continue-on-error: true
+        run: |
+          git config user.name "Instinct"
+          git config user.email "instinct@users.noreply.github.com"
+          git checkout --orphan signing-log-tmp || true
+          git rm -rf . > /dev/null 2>&1 || true
+          cp "$RUNNER_TEMP/entitlements.txt" ./entitlements.txt 2>/dev/null || echo "no entitlement dump" > ./entitlements.txt
+          git add -f entitlements.txt
+          git commit -m "Signed entitlements $(date -u +%Y-%m-%dT%H:%M:%SZ)" || true
+          git push -f origin signing-log-tmp:signing-log || true
 
       - name: Publish the upload log
         if: failure()
