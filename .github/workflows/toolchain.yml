@@ -2,6 +2,8 @@ name: Toolchain probe
 
 # Answers one question: does the xcode-27 runner image have the iOS SDK that
 # ScreenCaptureKit's SCStream needs? Nothing here touches the app build.
+# It also publishes the device build's compile errors, which is the only reliable
+# way to read them while the other log branches are stale.
 on:
   push:
     paths:
