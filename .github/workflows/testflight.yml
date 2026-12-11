@@ -95,7 +95,7 @@ jobs:
           def read_int(b, i):
               ln = b[i+1]; return b[i+2:i+2+ln].lstrip(b"\x00"), i+2+ln
           r, i = read_int(der, i); s, i = read_int(der, i)
-          token = h + "." + p + "." + b64u(r.rjust(32, bytes(1)) + s.rjust(32, bytes(1)))
+          token = h + "." + p + "." + b64u(r.rjust(32, b"\x00") + s.rjust(32, b"\x00"))
           def call(path):
               req = urllib.request.Request("https://api.appstoreconnect.apple.com" + path, headers={"Authorization": "Bearer " + token})
               with urllib.request.urlopen(req, timeout=40) as resp:
