@@ -15,6 +15,11 @@ settings:
     SWIFT_STRICT_CONCURRENCY: minimal
     GCC_TREAT_WARNINGS_AS_ERRORS: NO
 
+packages:
+  WhisperKit:
+    url: https://github.com/argmaxinc/WhisperKit
+    exactVersion: 1.1.1
+
 targets:
   LiveArabicTranslator:
     type: application
@@ -36,6 +41,9 @@ targets:
         CODE_SIGN_STYLE: Manual
         CODE_SIGN_IDENTITY: "Apple Distribution"
         PROVISIONING_PROFILE_SPECIFIER: "CI App Store com.khaledtranslate.livearabictranslator"
+    dependencies:
+      - package: WhisperKit
+        product: WhisperKit
     # No broadcast extension: on iOS 27 the app captures with ScreenCaptureKit, and leaving the
     # ReplayKit extension in the bundle lets the system start a broadcast instead of handing us
     # the content picker. The extension delivered no audio on the field device either way.
