@@ -44,9 +44,32 @@ targets:
     dependencies:
       - package: WhisperKit
         product: WhisperKit
+      - target: BroadcastExtension
+        embed: true
     # No broadcast extension: on iOS 27 the app captures with ScreenCaptureKit, and leaving the
     # ReplayKit extension in the bundle lets the system start a broadcast instead of handing us
     # the content picker. The extension delivered no audio on the field device either way.
+
+  BroadcastExtension:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Sources/BroadcastExtension
+      - path: Sources/Shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.khaledtranslate.livearabictranslator.broadcast
+        PRODUCT_NAME: BroadcastExtension
+        INFOPLIST_FILE: Config/Broadcast-Info.plist
+        CODE_SIGN_ENTITLEMENTS: Config/Broadcast.entitlements
+        GENERATE_INFOPLIST_FILE: NO
+        SKIP_INSTALL: YES
+        CURRENT_PROJECT_VERSION: 1
+        MARKETING_VERSION: 0.1.0
+        DEVELOPMENT_TEAM: 58WV3266ZW
+        CODE_SIGN_STYLE: Manual
+        CODE_SIGN_IDENTITY: "Apple Distribution"
+        PROVISIONING_PROFILE_SPECIFIER: "CI App Store com.khaledtranslate.livearabictranslator.broadcast"
 
   AppTests:
     type: bundle.unit-test

@@ -65,6 +65,38 @@ final class SessionViewModel: ObservableObject {
         return source
     }()
 
+    /// The broadcast path: the extension writes into the shared ring and this reads it out.
+    private var ringReader: AudioRingReader?
+    private var ringTask: Task<Void, Never>?
+
+    private func startRingReader() {
+        guard ringReader == nil else { return }
+        guard let reader = AudioRingReader() else {
+            log("broadcast ring: not available yet (the App Group is not in this build)")
+            return
+        }
+        ringReader = reader
+        log("broadcast ring: reading from the shared container")
+        ringTask?.cancel()
+        ringTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 120_000_000)
+                guard let self else { return }
+                let samples = reader.readNew()
+                if !samples.isEmpty {
+                    let frame = AudioFrame(sampleRate: AudioRing.sampleRate, samples: samples)
+                    await MainActor.run { self.handle(frame: frame, from: .broadcast) }
+                }
+            }
+        }
+    }
+
+    private func stopRingReader() {
+        ringTask?.cancel()
+        ringTask = nil
+        ringReader = nil
+    }
+
     private func startScreenCapture() {
         screenAudio.start()
     }
@@ -284,9 +316,10 @@ final class SessionViewModel: ObservableObject {
                 transcriber.managesAudioSession = true
                 _ = microphone.start()
             } else if audioSource == .broadcast {
-                // The extension sends over a socket to this app, so the app has to stay alive in
-                // the background. A playback session does that without taking the capture route.
+                // The extension writes into the shared ring, so the app only has to read it, and a
+                // playback session keeps the app alive long enough to do that in the background.
                 log("audio session: \(transcriber.holdPlaybackSession())")
+                startRingReader()
             } else {
                 // Screen capture does not need a record session either, and the field log showed
                 // PlayAndRecord while capturing, which can take the route the capture needs.
@@ -335,6 +368,7 @@ final class SessionViewModel: ObservableObject {
             stopScreenCapture()
             microphone.stop()
             log("audio session: \(transcriber.holdPlaybackSession())")
+            startRingReader()
             let connections = server.connectionCount
             log("Audio source switched to broadcast app audio (from \(reason)); the socket has \(connections) connection(s)")
             if connections == 0 {
@@ -355,6 +389,7 @@ final class SessionViewModel: ObservableObject {
     func stop() {
         microphone.stop()
         stopScreenCapture()
+        stopRingReader()
         isRunning = false
         watchdog?.cancel()
         watchdog = nil
