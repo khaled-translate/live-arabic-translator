@@ -31,8 +31,12 @@ jobs:
             H="$SDK/System/Library/Frameworks/ScreenCaptureKit.framework/Headers"
             echo "--- sck headers ---"
             if [ -d "$H" ]; then
-              ls "$H"
-              grep -h "SCStream" "$H"/*.h | head -10
+              echo "=== SCContentSharingPicker.h ==="
+              grep -vE '^\s*(//|$)' "$H/SCContentSharingPicker.h" | head -80
+              echo "=== SCStream.h (audio bits) ==="
+              grep -nE 'capturesAudio|excludesCurrentProcessAudio|captureMicrophone|addStreamOutput|startCapture|audio' "$H/SCStream.h" | head -40
+              echo "=== SCStreamOutput types ==="
+              grep -nE 'SCStreamOutputType|SCStreamOutput|didOutputSampleBuffer' "$H"/*.h | head -20
             else
               echo "no ScreenCaptureKit headers in the iOS SDK"
             fi
