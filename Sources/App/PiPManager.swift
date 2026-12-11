@@ -20,6 +20,8 @@ final class PiPManager: NSObject, ObservableObject {
     private var isPaused = false
     private var lastCaption = ""
     private var lastPixelBuffer: CVPixelBuffer?
+    /// Called when the system stops the window while the app did not ask for it.
+    var onStoppedBySystem: (() -> Void)?
 
     override init() {
         super.init()
@@ -168,6 +170,9 @@ extension PiPManager: AVPictureInPictureControllerDelegate {
 
     func pictureInPictureControllerDidStopPictureInPicture(_ pictureInPictureController: AVPictureInPictureController) {
         isActive = false
+        hasCaption = false
+        lastCaption = ""
+        onStoppedBySystem?()
     }
 
     func pictureInPictureController(_ pictureInPictureController: AVPictureInPictureController,

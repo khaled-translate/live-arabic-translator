@@ -140,6 +140,15 @@ final class SessionViewModel: ObservableObject {
                 }
             }
             .store(in: &subscriptions)
+        pip.onStoppedBySystem = { [weak self] in
+            Task { @MainActor in
+                guard let self, self.isRunning else { return }
+                self.log("Floating window was stopped by the system; bringing it back")
+                if !self.pip.isActive, UIApplication.shared.applicationState == .active {
+                    self.toggleFloatingCaptions()
+                }
+            }
+        }
         pip.$isActive
             .removeDuplicates()
             .dropFirst()
@@ -259,7 +268,12 @@ final class SessionViewModel: ObservableObject {
             log("Audio source switched to the microphone (from \(reason))")
         } else {
             microphone.stop()
-            log("Audio source switched to broadcast app audio (from \(reason)); the socket has \(server.connectionCount) connection(s)")
+            let connections = server.connectionCount
+            log("Audio source switched to broadcast app audio (from \(reason)); the socket has \(connections) connection(s)")
+            if connections == 0 {
+                log("broadcast selected but no capture extension is connected: start the broadcast from Control Center first")
+                pip.show("البث مش واصل. شغّل البث من مركز التحكم أول")
+            }
         }
         recognizerStalls = 0
         // A source change leaves the recogniser holding a request that stopped receiving audio.
@@ -481,10 +495,16 @@ final class SessionViewModel: ObservableObject {
                         : "No audio has arrived on port \(SharedConfig.audioPort). Start the broadcast from Control Center and choose Live Arabic.")
                 }
             } else if waited > 3 {
-                pip.show(audioSource == .microphone ? "بانتظار الصوت… شغّل الفيديو بصوت عالي" : "بانتظار صوت البث…")
+                pip.show(audioSource == .microphone
+                         ? "بانتظار الصوت… شغّل الفيديو بصوت عالي"
+                         : "لازم تشغّل البث من مركز التحكم (Start) أول")
             }
         } else if let last = lastFrameAt, now.timeIntervalSince(last) > 8 {
             pip.show(audioSource == .microphone ? "توقف الصوت. شغّل الفيديو من جديد" : "توقف صوت البث. أوقف البث وأعد تشغيله")
+        } else if !pip.hasCaption {
+            // Audio is arriving and there is no caption yet: the window must describe the source
+            // in use, not keep whatever line it opened with.
+            pip.show(placeholderText)
         }
     }
 
