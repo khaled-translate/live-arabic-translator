@@ -23,6 +23,8 @@ final class SessionViewModel: ObservableObject {
     @Published private(set) var audioSource: AudioSource = SessionViewModel.defaultAudioSource
     /// Live capture-extension connections, so the screen can say whether a broadcast is attached.
     @Published private(set) var broadcastConnections = 0
+    /// What the screen-capture source is doing, in Arabic, so the state is visible on screen.
+    @Published private(set) var screenCaptureLine = ""
     private var lastSourceChangeAt = Date.distantPast
 
     let translator = TranslationCoordinator()
@@ -69,6 +71,11 @@ final class SessionViewModel: ObservableObject {
 
     private func stopScreenCapture() {
         screenAudio.stop()
+    }
+
+    /// The field fallback: the sheet appears, sharing starts, and nothing reaches us.
+    func tryScreenCaptureWithoutPicker() {
+        screenAudio.startWithoutPicker()
     }
 
     /// Broadcast app audio is the product; the microphone is the fallback for apps that cannot be
@@ -386,6 +393,7 @@ final class SessionViewModel: ObservableObject {
                 guard let self, self.isRunning else { return }
                 self.updateAudioNotice()
                 self.broadcastConnections = self.server.connectionCount
+                if self.audioSource == .screen { self.screenCaptureLine = self.screenAudio.stateLine }
                 self.pip.keepAlive()
                 self.statsTick += 1
                 if self.statsTick % 3 == 0 {

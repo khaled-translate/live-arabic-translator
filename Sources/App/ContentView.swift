@@ -20,6 +20,17 @@ struct ContentView: View {
                                 .foregroundStyle(.secondary)
                         }
                     }
+                    if model.audioSource == .screen {
+                        Text(model.screenCaptureLine.isEmpty ? "…" : model.screenCaptureLine)
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                            .accessibilityIdentifier("screenCaptureState")
+                        Button("جرّب بدون منتقي الشاشة") {
+                            model.tryScreenCaptureWithoutPicker()
+                        }
+                        .font(.callout)
+                        .accessibilityIdentifier("screenCaptureFallback")
+                    }
                     if model.audioSource == .broadcast {
                         Text(model.broadcastConnections == 0
                              ? "البث مش واصل. اضغط الزر فوق وشغّل البث من مركز التحكم"

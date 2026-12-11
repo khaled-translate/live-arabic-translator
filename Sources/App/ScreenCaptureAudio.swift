@@ -6,8 +6,12 @@ import Foundation
 protocol ScreenAudioSource: AnyObject {
     var onFrame: ((AudioFrame) -> Void)? { get set }
     var onLog: ((String) -> Void)? { get set }
+    /// A short line for the screen, so the state is visible without reading the log.
+    var stateLine: String { get }
     func start()
     func stop()
+    /// Start capturing without the system picker, for when the picker never answers.
+    func startWithoutPicker()
 }
 
 /// The capture path for this system: ScreenCaptureKit on iOS 27, a stub that says so anywhere else.
@@ -27,7 +31,13 @@ final class UnavailableScreenAudio: ScreenAudioSource {
         onLog?("screen capture: not available on this system, use the broadcast instead")
     }
 
+    var stateLine: String { "مشاركة الشاشة مش متاحة على هذا النظام" }
+
     func stop() {}
+
+    func startWithoutPicker() {
+        onLog?("screen capture: not available on this system")
+    }
 }
 
 #if canImport(ScreenCaptureKit) && !targetEnvironment(simulator)
@@ -50,11 +60,19 @@ final class ScreenCaptureAudio: NSObject, ScreenAudioSource, SCStreamOutput, SCS
     private(set) var peak: Float = 0
     private(set) var lastFormat = ""
     private(set) var isRunning = false
+    private var lastLine = "مشاركة الشاشة ما بلشت"
+
+    var stateLine: String { lastLine }
+
+    private func say(_ line: String) {
+        lastLine = line
+        onLog?(line)
+    }
 
     func start() {
         let picker = SCContentSharingPicker.shared
         guard picker.isAvailable else {
-            onLog?("screen capture: this device does not allow capturing another app")
+            say("هذا الجهاز ما بيسمح بتسجيل تطبيق تاني")
             return
         }
         var configuration = SCContentSharingPickerConfiguration()
@@ -63,7 +81,7 @@ final class ScreenCaptureAudio: NSObject, ScreenAudioSource, SCStreamOutput, SCS
         picker.add(self)
         picker.isActive = true
         pickerIsActive = true
-        onLog?("screen capture: ready. Open Control Center, start screen capture, then pick the app.")
+        say("جاهز. افتح مركز التحكم وابدأ مشاركة الشاشة واختار التطبيق")
     }
 
     func stop() {
@@ -99,17 +117,39 @@ final class ScreenCaptureAudio: NSObject, ScreenAudioSource, SCStreamOutput, SCS
         do {
             try stream.addStreamOutput(self, type: .audio, sampleHandlerQueue: queue)
         } catch {
-            onLog?("screen capture: could not add the audio output: \(error.localizedDescription)")
+            say("ما قدر يضيف مخرج الصوت: \(error.localizedDescription)")
             return
         }
         self.stream = stream
         stream.startCapture { [weak self] error in
             guard let self else { return }
             if let error {
-                self.onLog?("screen capture: start failed: \(error.localizedDescription)")
+                self.say("التسجيل ما زبط: \(error.localizedDescription)")
             } else {
                 self.isRunning = true
-                self.onLog?("screen capture: running, waiting for app audio")
+                self.say("التسجيل شغال، بانتظار صوت التطبيق")
+            }
+        }
+    }
+
+    /// When the system picker never calls back, this builds the filter itself from the shareable
+    /// content and starts the stream anyway, logging exactly what it got. It is the fallback the
+    /// field needs: the sheet appears, the user starts sharing, and nothing reaches us.
+    func startWithoutPicker() {
+        say("عم نجرب بدون منتقي الشاشة")
+        Task { [weak self] in
+            guard let self else { return }
+            do {
+                let content = try await SCShareableContent.current
+                self.say("لقى \(content.displays.count) شاشة و\(content.applications.count) تطبيق")
+                guard let display = content.displays.first else {
+                    self.say("ما في شاشة قابلة للتسجيل")
+                    return
+                }
+                let filter = SCContentFilter(display: display, excludingWindows: [])
+                self.begin(filter: filter)
+            } catch {
+                self.say("بدون منتقي ما زبط: \(error.localizedDescription)")
             }
         }
     }
@@ -147,7 +187,7 @@ final class ScreenCaptureAudio: NSObject, ScreenAudioSource, SCStreamOutput, SCS
     // MARK: - SCContentSharingPickerObserver
 
     func contentSharingPicker(_ picker: SCContentSharingPicker, didUpdateWith filter: SCContentFilter, for stream: SCStream?) {
-        onLog?("screen capture: the picker chose a source, starting the stream")
+        say("اختار المصدر، عم يشغّل التسجيل")
         begin(filter: filter)
     }
 
