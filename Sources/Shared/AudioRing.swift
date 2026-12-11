@@ -30,12 +30,12 @@ public enum RingCursor {
 /// connections, and that is exactly the failure the field logs showed (zero connections for a
 /// whole broadcast).
 public final class AudioRing {
-    public static let magic: UInt64 = 0x4C41_5452_494E_4731   // "LATRING1"
-    public static let version: UInt64 = 1
+    public static let magic: UInt64 = 0x4C41_5452_494E_4732   // "LATRING2"
+    public static let version: UInt64 = 2
     public static let sampleRate: Double = 16_000
     public static let capacityFrames = Int(sampleRate) * 60
-    public static let headerSize = 64
-    public static let fileName = "audio-ring-v1.bin"
+    public static let headerSize = 128
+    public static let fileName = "audio-ring-v2.bin"
 
     // Header slots, little endian UInt64.
     enum Slot {
@@ -47,6 +47,17 @@ public final class AudioRing {
         static let heartbeat = 40
         static let sampleRate = 48
         static let reserved = 56
+        // Diagnostics the extension writes and the app reads. The extension cannot log, so these
+        // counters are the only way to tell "no buffers arrived" from "buffers arrived and the
+        // write failed" from "the extension never opened the container at all".
+        static let buffers = 64
+        static let appBuffers = 72
+        static let frames = 80
+        static let lastErrno = 88
+        static let startedAt = 96
+        static let containerMissing = 104
+        static let firstBufferAt = 112
+        static let reserved2 = 120
     }
 
     static var fileSize: Int { headerSize + capacityFrames * MemoryLayout<Float>.size }
@@ -94,6 +105,11 @@ public final class AudioRingWriter {
         pointer.storeBytes(of: UInt64(AudioRing.sampleRate).littleEndian, toByteOffset: AudioRing.Slot.sampleRate, as: UInt64.self)
         pointer.storeBytes(of: UInt64(0).littleEndian, toByteOffset: AudioRing.Slot.write, as: UInt64.self)
         pointer.storeBytes(of: UInt64(0).littleEndian, toByteOffset: AudioRing.Slot.read, as: UInt64.self)
+        for slot in [AudioRing.Slot.buffers, AudioRing.Slot.appBuffers, AudioRing.Slot.frames,
+                     AudioRing.Slot.lastErrno, AudioRing.Slot.containerMissing, AudioRing.Slot.firstBufferAt] {
+            pointer.storeBytes(of: UInt64(0).littleEndian, toByteOffset: slot, as: UInt64.self)
+        }
+        pointer.storeBytes(of: UInt64(Date().timeIntervalSince1970).littleEndian, toByteOffset: AudioRing.Slot.startedAt, as: UInt64.self)
         stamp()
     }
 
@@ -120,6 +136,31 @@ public final class AudioRingWriter {
     private func stamp() {
         let now = UInt64(Date().timeIntervalSince1970)
         pointer.storeBytes(of: now.littleEndian, toByteOffset: AudioRing.Slot.heartbeat, as: UInt64.self)
+    }
+
+    /// Every buffer ReplayKit hands over, before any format check, so a conversion failure cannot
+    /// look like silence.
+    public func noteBuffer(isAppAudio: Bool) {
+        let buffers = UInt64(littleEndian: pointer.load(fromByteOffset: AudioRing.Slot.buffers, as: UInt64.self)) + 1
+        pointer.storeBytes(of: buffers.littleEndian, toByteOffset: AudioRing.Slot.buffers, as: UInt64.self)
+        if isAppAudio {
+            let app = UInt64(littleEndian: pointer.load(fromByteOffset: AudioRing.Slot.appBuffers, as: UInt64.self)) + 1
+            pointer.storeBytes(of: app.littleEndian, toByteOffset: AudioRing.Slot.appBuffers, as: UInt64.self)
+        }
+        let first = UInt64(littleEndian: pointer.load(fromByteOffset: AudioRing.Slot.firstBufferAt, as: UInt64.self))
+        if first == 0 {
+            pointer.storeBytes(of: UInt64(Date().timeIntervalSince1970).littleEndian, toByteOffset: AudioRing.Slot.firstBufferAt, as: UInt64.self)
+        }
+        stamp()
+    }
+
+    public func noteFrames(_ count: Int) {
+        let frames = UInt64(littleEndian: pointer.load(fromByteOffset: AudioRing.Slot.frames, as: UInt64.self)) + UInt64(count)
+        pointer.storeBytes(of: frames.littleEndian, toByteOffset: AudioRing.Slot.frames, as: UInt64.self)
+    }
+
+    public func noteError(_ code: Int32) {
+        pointer.storeBytes(of: UInt64(bitPattern: Int64(code)).littleEndian, toByteOffset: AudioRing.Slot.lastErrno, as: UInt64.self)
     }
 
     deinit {
@@ -161,6 +202,12 @@ public final class AudioRingReader {
         guard stamp > 0 else { return .infinity }
         return Date().timeIntervalSince1970 - Double(stamp)
     }
+
+    public var buffers: UInt64 { UInt64(littleEndian: pointer.load(fromByteOffset: AudioRing.Slot.buffers, as: UInt64.self)) }
+    public var appBuffers: UInt64 { UInt64(littleEndian: pointer.load(fromByteOffset: AudioRing.Slot.appBuffers, as: UInt64.self)) }
+    public var frames: UInt64 { UInt64(littleEndian: pointer.load(fromByteOffset: AudioRing.Slot.frames, as: UInt64.self)) }
+    public var lastErrno: Int32 { Int32(bitPattern: UInt32(truncatingIfNeeded: UInt64(littleEndian: pointer.load(fromByteOffset: AudioRing.Slot.lastErrno, as: UInt64.self)))) }
+    public var startedAt: UInt64 { UInt64(littleEndian: pointer.load(fromByteOffset: AudioRing.Slot.startedAt, as: UInt64.self)) }
 
     /// Where this reader is in the ring, for the state line.
     public var readPosition: UInt64 { read }

@@ -323,6 +323,11 @@ final class SessionViewModel: ObservableObject {
                 // The extension writes into the shared ring, so the app only has to read it, and a
                 // playback session keeps the app alive long enough to do that in the background.
                 log("audio session: \(transcriber.holdPlaybackSession())")
+                if let container = AudioRing.containerURL() {
+                    log("app group container: \(container.path)")
+                } else {
+                    log("app group container: missing in this build (the entitlement is not in the app's signature)")
+                }
                 startRingReader()
             } else {
                 // Screen capture does not need a record session either, and the field log showed
@@ -335,6 +340,7 @@ final class SessionViewModel: ObservableObject {
             onDeviceSpeech = transcriber.usesOnDeviceRecognition
             log("Source language: \(activeLanguage) (\(sourceLanguage == "auto" ? "auto-detect on" : "fixed by you"))")
             log("Listening for broadcast audio in \(activeLanguage)")
+            log("ring diagnosis: \(ringDiagnosis)")
             startWatchdog()
         } catch {
             log("Could not start transcription: \(error.localizedDescription)")
@@ -449,7 +455,7 @@ final class SessionViewModel: ObservableObject {
             attached = "extension never wrote"
         }
         let position = ringReader == nil ? "not reading" : "reading from \(reader.readPosition)"
-        return "ring: \(bytes) bytes written, \(position), \(attached)"
+        return "ring: \(bytes) bytes, buffers \(reader.buffers) (app audio \(reader.appBuffers)), frames \(reader.frames), errno \(reader.lastErrno), \(position), \(attached)"
     }
 
     /// The extension writes the ring whether or not the app is listening. A ring stamped within
@@ -620,19 +626,31 @@ final class SessionViewModel: ObservableObject {
         }
     }
 
-    private var ringNumbers: String {
-        guard let reader = ringReader ?? ringProbe else { return "ما في ملف ring بعد" }
-        let bytes = reader.write * UInt64(MemoryLayout<Float>.size)
+    /// What the ring says, in one sentence, in the words a person can act on. The extension
+    /// cannot log, so every branch here is a fact the extension wrote into the shared header.
+    private var ringDiagnosis: String {
+        guard let reader = ringReader ?? ringProbe else {
+            return "ما في ملف ring: الإضافة ما فتحت مجلد المجموعة أو ما اشتغلت"
+        }
+        if reader.buffers == 0 {
+            return "الإضافة شغالة وما استلمت ولا بافر من النظام"
+        }
+        if reader.appBuffers == 0 {
+            return "الإضافة استلمت \(reader.buffers) بافر بس ولا واحد صوت تطبيق"
+        }
+        if reader.frames == 0 {
+            return "الإضافة استلمت \(reader.appBuffers) بافر صوت وما كتبت ولا فريم (التحويل فشل، errno \(reader.lastErrno))"
+        }
         let age = reader.secondsSinceLastWrite
         let since = age.isFinite ? "\(Int(age))s" : "أبداً"
-        return "الـring فيه \(bytes) بايت، آخر كتابة من الإضافة قبل \(since)"
+        return "الإضافة كتبت \(reader.frames) فريم من \(reader.appBuffers) بافر، آخر كتابة قبل \(since)"
     }
 
     private var silentLine: String {
         switch audioSource {
         case .microphone: return "لا يصل صوت. ارفع الصوت وشغّل الفيديو"
         case .screen: return "لا يصل صوت. شغّل مشاركة الشاشة من مركز التحكم واختار التطبيق"
-        case .broadcast: return "لا يصل صوت. ابدأ البث من مركز التحكم واختر Live Arabic. \(ringNumbers)"
+        case .broadcast: return "لا يصل صوت. \(ringDiagnosis)"
         }
     }
 
@@ -648,7 +666,7 @@ final class SessionViewModel: ObservableObject {
         switch audioSource {
         case .microphone: return "بانتظار الصوت… شغّل الفيديو بصوت عالي"
         case .screen: return "لازم تشغّل مشاركة الشاشة من مركز التحكم أول"
-        case .broadcast: return "لازم تشغّل البث من مركز التحكم (Start) أول"
+        case .broadcast: return "بانتظار الصوت… \(ringDiagnosis)"
         }
     }
 

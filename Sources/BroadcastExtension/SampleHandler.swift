@@ -17,6 +17,8 @@ final class SampleHandler: RPBroadcastSampleHandler {
                                              interleaved: false)
 
     override func broadcastStarted(withSetupInfo setupInfo: [String: NSObject]?) {
+        // A nil writer means the App Group container was not available to the extension; the app
+        // sees a missing ring file and says so, which is the only signal this process can give.
         writer = AudioRingWriter()
     }
 
@@ -30,6 +32,9 @@ final class SampleHandler: RPBroadcastSampleHandler {
     }
 
     override func processSampleBuffer(_ sampleBuffer: CMSampleBuffer, with sampleBufferType: RPSampleBufferType) {
+        // Count before every guard: a buffer that arrives and then fails to convert must not look
+        // the same as a buffer that never arrived.
+        writer?.noteBuffer(isAppAudio: sampleBufferType == .audioApp)
         guard sampleBufferType == .audioApp, let writer, let targetFormat else { return }
         // The app-side extractor already understands every format ReplayKit hands out (16 and 32
         // bit integers, float, planar or interleaved) and is covered by its own tests.
@@ -38,6 +43,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
         let resampled = resample(audio.samples, from: audio.sampleRate, to: targetFormat)
         guard !resampled.isEmpty else { return }
         resampled.withUnsafeBufferPointer { writer.write($0) }
+        writer.noteFrames(resampled.count)
     }
 
     /// One AVAudioConverter per input rate, reused for every buffer of that rate.
