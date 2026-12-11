@@ -67,8 +67,9 @@ final class SessionViewModel: ObservableObject {
 
     /// The broadcast path: the extension writes into the shared ring and this reads it out.
     private var ringReader: AudioRingReader?
-    /// Peak of the ring audio since the last watchdog tick, so the silence check reads the audio
-    /// we actually have instead of the dead socket's counter.
+    /// Peak of the ring audio since the last watchdog tick. The silence check used to read the
+    /// socket's counter, which is always zero now, so it decided live audio was silent and handed
+    /// the session to Playback in the middle of a broadcast.
     private var ringPeakWindow: Float = 0
     /// Opened even when the app is not reading the ring, so the app can tell a live broadcast
     /// from a dead one without the user choosing anything.
@@ -104,22 +105,6 @@ final class SessionViewModel: ObservableObject {
         framesReceived += 1
         lastFrameAt = Date()
         lab.write(frame)
-        // What the ring actually contains, in numbers. "No speech detected" from the recogniser
-        // means silence reached it; this says whether the silence was already in the ring.
-        var peak: Float = 0
-        var lowest: Float = 0
-        var highest: Float = 0
-        for sample in frame.samples {
-            let magnitude = abs(sample)
-            if magnitude > peak { peak = magnitude }
-            if sample < lowest { lowest = sample }
-            if sample > highest { highest = sample }
-        }
-        ringPeakWindow = max(ringPeakWindow, peak)
-        if framesReceived <= 10 || framesReceived % 200 == 0 {
-            log(String(format: "ring audio: %d samples, min %.4f max %.4f peak %.4f",
-                       frame.samples.count, lowest, highest, peak))
-        }
         if framesReceived == 1 {
             log("First ring frame: \(frame.samples.count) samples at \(Int(frame.sampleRate))Hz")
             if !pip.isActive {
@@ -604,7 +589,7 @@ final class SessionViewModel: ObservableObject {
               Date().timeIntervalSince(startedAt) > 10 else { return }
         sessionReleaseTried = true
         let note = transcriber.releaseSessionForCapture()
-        log("ring audio was silent for \(silentWindows) windows (peak under 0.001): \(note)")
+        log("capture is silent: \(note)")
     }
 
     /// Audio is flowing and the recogniser has said nothing. Before blaming the capture, feed the
@@ -764,6 +749,11 @@ final class SessionViewModel: ObservableObject {
         guard source == audioSource || source == .broadcast else { return }
         framesReceived += 1
         lastFrameAt = Date()
+        if source == .broadcast {
+            var peak: Float = 0
+            for sample in frame.samples where abs(sample) > peak { peak = abs(sample) }
+            ringPeakWindow = max(ringPeakWindow, peak)
+        }
         if framesReceived == 1 {
             log("First frame from \(source.title): \(frame.samples.count) samples at \(Int(frame.sampleRate))Hz")
             if !pip.isActive {

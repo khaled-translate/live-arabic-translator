@@ -20,8 +20,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # Packages only. Caching derived data as well made the job longer, not shorter: the save
-      # step uploads gigabytes at the end of a job that is already close to the wall.
       - name: Cache Swift packages
         uses: actions/cache@v4
         with:
