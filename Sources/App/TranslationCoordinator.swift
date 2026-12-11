@@ -13,9 +13,25 @@ final class TranslationCoordinator: ObservableObject {
         let failure: (String) -> Void
     }
 
+    /// What the English to Arabic pair is doing on this device right now. The system download
+    /// sheet can be dismissed and leave the pair half installed, so this is polled, not assumed.
+    enum ModelState: String {
+        case unknown
+        case installed
+        case needsDownload
+        case downloading
+        case unsupported
+    }
+
     @Published private(set) var configuration: TranslationSession.Configuration?
     @Published private(set) var availabilityText = "Arabic translation status not checked yet"
+    @Published private(set) var modelState: ModelState = .unknown
     @Published private(set) var pendingCount = 0
+
+    /// Told to the UI whenever the pair's download state changes, so the phone never stalls silently.
+    var onModelState: ((ModelState) -> Void)?
+
+    private var monitor: Task<Void, Never>?
 
     /// When false (the CI self test), a missing model is reported instead of downloaded.
     var allowModelDownload = true
@@ -25,6 +41,39 @@ final class TranslationCoordinator: ObservableObject {
 
     private func note(_ text: String) {
         onStatus?(text)
+    }
+
+    /// The domain and code matter: a dismissed download sheet and a broken model both throw, and
+    /// the message alone does not say which happened.
+    private func describe(_ error: Error) -> String {
+        let ns = error as NSError
+        return "\(ns.localizedDescription) [\(ns.domain) \(ns.code)]"
+    }
+
+    private func setModelState(_ state: ModelState, _ line: String) {
+        if state != modelState {
+            modelState = state
+            note("translation pair: \(state.rawValue)")
+            onModelState?(state)
+        }
+        availabilityText = line
+    }
+
+    /// Watches the pair while the app runs: a download that was dismissed, still running, or that
+    /// finished late all change the state, and the caption window needs to say which it is.
+    func startMonitoringModels() {
+        monitor?.cancel()
+        monitor = Task { [weak self] in
+            while !Task.isCancelled {
+                await self?.refreshAvailability()
+                try? await Task.sleep(nanoseconds: 5_000_000_000)
+            }
+        }
+    }
+
+    func stopMonitoringModels() {
+        monitor?.cancel()
+        monitor = nil
     }
 
     private var queue: [PendingTranslation] = []
@@ -78,18 +127,19 @@ final class TranslationCoordinator: ObservableObject {
                 await resolveTargetLanguage()
                 let status = await LanguageAvailability().status(from: sourceLanguage, to: targetLanguage)
                 guard status == .installed else {
-                    availabilityText = "Arabic models not installed here (status: \(status))"
+                    setModelState(.needsDownload, "Arabic models not installed here (status: \(status))")
                     failAllPending("models not installed on this device")
                     return
                 }
             } else {
                 do {
                     try await session.prepareTranslation()
-                    availabilityText = "Arabic translation models ready"
+                    setModelState(.installed, "Arabic translation models ready")
                     note("models ready for \(targetLanguage.minimalIdentifier)")
                 } catch {
-                    availabilityText = "Arabic translation models unavailable: \(error.localizedDescription)"
-                    note("model preparation failed: \(error.localizedDescription)")
+                    let detail = describe(error)
+                    setModelState(.needsDownload, "Arabic translation models unavailable: \(detail)")
+                    note("model preparation failed: \(detail)")
                 }
             }
         }
@@ -108,8 +158,9 @@ final class TranslationCoordinator: ObservableObject {
                 let restored = ProfanityMap.shared.restore(output, tokens: pending.tokens)
                 pending.completion(LevantineGlossary.apply(to: restored))
             } catch {
-                note("translation failed: \(error.localizedDescription)")
-                pending.failure(error.localizedDescription)
+                let detail = describe(error)
+                note("translation failed: \(detail)")
+                pending.failure(detail)
             }
         }
     }
@@ -127,13 +178,14 @@ final class TranslationCoordinator: ObservableObject {
         let status = await LanguageAvailability().status(from: sourceLanguage, to: targetLanguage)
         switch status {
         case .installed:
-            availabilityText = "Arabic translation installed on this device"
+            setModelState(.installed, "Arabic translation installed on this device")
         case .supported:
-            availabilityText = "Arabic translation supported (downloads on first use)"
+            setModelState(prepared ? .needsDownload : .downloading,
+                          "Arabic translation supported but not installed (downloads on first use)")
         case .unsupported:
-            availabilityText = "Arabic translation is not supported for this language pair"
+            setModelState(.unsupported, "Arabic translation is not supported for this language pair")
         @unknown default:
-            availabilityText = "Arabic translation status unknown"
+            setModelState(.unknown, "Arabic translation status unknown")
         }
     }
 }

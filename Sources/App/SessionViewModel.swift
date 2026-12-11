@@ -99,6 +99,27 @@ final class SessionViewModel: ObservableObject {
         translator.onStatus = { [weak self] message in
             Task { @MainActor in self?.log(message) }
         }
+        // A half-installed language pair must never look like a dead pipeline: say it in Arabic
+        // in the caption window, and keep saying which state it is in.
+        translator.onModelState = { [weak self] state in
+            Task { @MainActor in
+                guard let self else { return }
+                self.log("translation pair: \(state.rawValue)")
+                guard self.pip.isActive else { return }
+                switch state {
+                case .downloading:
+                    self.pip.show("جاري تنزيل اللغة العربية… خلي التطبيق مفتوح")
+                case .needsDownload:
+                    self.pip.show("الترجمة بدها تنزيل اللغة. اضغط تنزيل لما يطلع الطلب")
+                case .unsupported:
+                    self.pip.show("الترجمة غير مدعومة لهاللغة")
+                case .installed:
+                    if !self.pip.hasCaption { self.pip.show(self.placeholderText) }
+                case .unknown:
+                    break
+                }
+            }
+        }
         // The translator publishes its session configuration on its own object; without this the
         // view never re-renders when a translation is queued and the session may never start.
         translator.objectWillChange.sink { [weak self] _ in
@@ -149,6 +170,7 @@ final class SessionViewModel: ObservableObject {
         onDeviceSpeech = transcriber.supportsOnDeviceRecognition
         languageSupport = await LanguageCatalog.allSupport()
         await translator.refreshAvailability()
+        translator.startMonitoringModels()
         translator.warmUp()
         start()
         // Picture in Picture needs the caption layer on screen and the app in the foreground to
@@ -232,6 +254,7 @@ final class SessionViewModel: ObservableObject {
         watchdog?.cancel()
         watchdog = nil
         transcriber.stop()
+        translator.stopMonitoringModels()
         server.stop()
         assembler.reset()
         log("Stopped")
