@@ -63,15 +63,18 @@ jobs:
 
       - name: Prepare simulator
         run: |
+          # A boot that never finishes must not eat the runner: earlier runs sat here for
+          # fifteen minutes with the whole job waiting on it.
+          boot() { perl -e 'alarm 240; exec @ARGV' xcrun simctl bootstatus "$SIM_UDID" -b || true; }
           xcrun simctl boot "$SIM_UDID" 2>/dev/null || true
-          xcrun simctl bootstatus "$SIM_UDID" -b || true
+          boot
           xcrun simctl privacy "$SIM_UDID" grant microphone com.khaledtranslate.livearabictranslator 2>/dev/null || true
 
       - name: Run unit and UI tests
         run: |
           set -o pipefail
           xcrun simctl boot "$SIM_UDID" 2>/dev/null || true
-          xcrun simctl bootstatus "$SIM_UDID" -b || true
+          perl -e 'alarm 240; exec @ARGV' xcrun simctl bootstatus "$SIM_UDID" -b || true
           for attempt in 1 2; do
             echo "=== test attempt $attempt ==="
             if xcodebuild test-without-building \
