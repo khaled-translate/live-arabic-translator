@@ -197,40 +197,73 @@ private struct GeminiKeyRow: View {
     @State private var draft = ""
     @State private var editing = false
     @State private var saved = GeminiKey.exists
+    @State private var status: String?
     @State private var error: String?
+    @FocusState private var fieldFocused: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 10) {
             if saved && !editing {
                 HStack {
                     Label("مفتاح Gemini محفوظ", systemImage: "checkmark.seal")
                         .foregroundStyle(.green)
                     Spacer()
-                    Button("تغيير") { editing = true }
-                        .accessibilityIdentifier("geminiKeyChange")
+                    Button("تغيير") {
+                        editing = true
+                        fieldFocused = true
+                    }
+                    .accessibilityIdentifier("geminiKeyChange")
                 }
             } else {
-                SecureField("الصق مفتاح Gemini", text: $draft)
+                // A real system paste button: one tap, no typing, no permission prompt.
+                PasteButton(payloadType: String.self) { strings in
+                    if let pasted = strings.first { save(pasted) }
+                }
+                .buttonBorderShape(.roundedRectangle)
+                .accessibilityIdentifier("geminiKeyPaste")
+
+                Text("أو اكتبه أو الصقه بالحقل:")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                TextField("AIza…", text: $draft)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
+                    .keyboardType(.asciiCapable)
+                    .textFieldStyle(.roundedBorder)
+                    .focused($fieldFocused)
                     .accessibilityIdentifier("geminiKeyField")
-                Button("احفظ المفتاح") {
-                    do {
-                        try GeminiKey.save(draft)
-                        draft = ""
-                        saved = GeminiKey.exists
-                        editing = false
-                        error = nil
-                    } catch {
-                        self.error = error.localizedDescription
-                    }
-                }
-                .disabled(draft.trimmingCharacters(in: .whitespaces).isEmpty)
-                .accessibilityIdentifier("geminiKeySave")
+                Button("احفظ المفتاح") { save(draft) }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(draft.trimmingCharacters(in: .whitespaces).isEmpty)
+                    .accessibilityIdentifier("geminiKeySave")
+            }
+            if let status {
+                Text(status).font(.caption).foregroundStyle(.green)
             }
             if let error {
                 Text(error).font(.caption).foregroundStyle(.red)
             }
+        }
+        .contentShape(Rectangle())
+        .onTapGesture {
+            if !saved || editing { fieldFocused = true }
+        }
+    }
+
+    private func save(_ raw: String) {
+        let key = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !key.isEmpty else { return }
+        do {
+            try GeminiKey.save(key)
+            draft = ""
+            saved = GeminiKey.exists
+            editing = false
+            fieldFocused = false
+            error = nil
+            // Length only: enough to show something landed, nothing of the key itself on screen.
+            status = "تم حفظ المفتاح، \(key.count) حرف. من الآن كل جملة تمر على Gemini."
+        } catch {
+            self.error = error.localizedDescription
         }
     }
 }
