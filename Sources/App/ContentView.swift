@@ -27,6 +27,7 @@ struct ContentView: View {
                         Text("ابدأ البث من هالزر: بياخد صوت التطبيقات كلها بدون مايك")
                             .font(.callout)
                     }
+                    GeminiKeyRow()
                     LabeledContent("Audio frames", value: "\(model.framesReceived)")
                 } header: {
                     Text("Broadcast")
@@ -76,7 +77,6 @@ struct ContentView: View {
                 }
 
                 Section {
-                    GeminiKeyRow()
                     NavigationLink("مصدر الصوت") {
                         CaptureSourceView(model: model)
                     }

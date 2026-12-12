@@ -39,6 +39,8 @@ final class TranslationCoordinator: ObservableObject {
     /// Status lines go to the on-screen log so the phone shows what the translator did.
     var onStatus: ((String) -> Void)?
 
+    private var notedMissingKey = false
+
     private func note(_ text: String) {
         onStatus?(text)
     }
@@ -98,6 +100,10 @@ final class TranslationCoordinator: ObservableObject {
         let masked = ProfanityMap.shared.mask(text)
         let key = (try? GeminiKey.read()) ?? ""
         guard !key.isEmpty else {
+            if !notedMissingKey {
+                notedMissingKey = true
+                note("gemini: no key saved, every caption is Apple's literal line until one is pasted")
+            }
             enqueue(masked: masked, completion: completion, failure: failure)
             return
         }
@@ -111,7 +117,7 @@ final class TranslationCoordinator: ObservableObject {
                 do {
                     let result = try await GeminiTranslator().translate(masked.text, key: key)
                     let seconds = Date().timeIntervalSince(started)
-                    self.note(String(format: "gemini: %.2fs for %d chars (model %@)",
+                    self.note(String(format: "gemini used: %.2fs for %d chars (model %@)",
                                      seconds, masked.text.count, GeminiTranslator.workingModel ?? "?"))
                     completion(ProfanityMap.shared.restore(result.arabic, tokens: masked.tokens))
                 } catch {

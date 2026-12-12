@@ -71,6 +71,7 @@ final class SessionViewModel: ObservableObject {
     /// socket's counter, which is always zero now, so it decided live audio was silent and handed
     /// the session to Playback in the middle of a broadcast.
     private var ringPeakWindow: Float = 0
+    private var heardRealAudio = false
     /// Opened even when the app is not reading the ring, so the app can tell a live broadcast
     /// from a dead one without the user choosing anything.
     private var ringProbe: AudioRingReader?
@@ -257,10 +258,22 @@ final class SessionViewModel: ObservableObject {
         pip.onStoppedBySystem = { [weak self] in
             Task { @MainActor in
                 guard let self, self.isRunning else { return }
-                self.log("Floating window was stopped by the system; bringing it back")
-                if !self.pip.isActive, UIApplication.shared.applicationState == .active {
-                    self.toggleFloatingCaptions()
+                self.log("Floating window was stopped by the system; asking for it again")
+                self.toggleFloatingCaptions()
+                // The system can refuse a start from the background. When he comes back to the
+                // app, ask once more instead of leaving him without captions.
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
+                    guard let self, self.isRunning, !self.pip.isActive else { return }
+                    self.log("Floating window still down after the system stopped it; will retry when the app is in front")
                 }
+            }
+        }
+        NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification,
+                                               object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in
+                guard let self, self.isRunning, !self.pip.isActive, self.framesReceived > 0 else { return }
+                self.log("App is in front again with audio arriving; asking for the floating window")
+                self.toggleFloatingCaptions()
             }
         }
         pip.$isActive
@@ -663,7 +676,7 @@ final class SessionViewModel: ObservableObject {
         switch audioSource {
         case .microphone: return "عم يسمع من المايك… شغّل الفيديو بصوت عالي"
         case .screen: return "بانتظار صوت التطبيق… شغّل مشاركة الشاشة من مركز التحكم"
-        case .broadcast: return "بانتظار صوت البث… ابدأ البث من مركز التحكم"
+        case .broadcast: return "بانتظار الصوت… ابدأ البث من زر التطبيق (مش من مركز التحكم)"
         }
     }
 
@@ -699,7 +712,7 @@ final class SessionViewModel: ObservableObject {
         switch audioSource {
         case .microphone: return "No sound has reached the microphone. Turn the volume up and play the video."
         case .screen: return "No audio has arrived from screen capture. Start it from Control Center and pick the app."
-        case .broadcast: return "No audio has arrived on the ring (\(ringStateLine)). Start the broadcast from Control Center and choose Live Arabic Capture."
+        case .broadcast: return "No audio has arrived on the ring (\(ringStateLine)). Start the broadcast from the app's own start button, not Control Center."
         }
     }
 
@@ -742,9 +755,9 @@ final class SessionViewModel: ObservableObject {
         } else if let last = lastFrameAt, now.timeIntervalSince(last) > 8 {
             pip.show(stoppedLine)
         } else if !pip.hasCaption {
-            // Audio is arriving and there is no caption yet: the window must describe the source
-            // in use, not keep whatever line it opened with.
-            pip.show(placeholderText)
+            // Audio is arriving and there is no caption yet. Say it is listening, never "waiting
+            // for the broadcast" while a broadcast is plainly delivering frames.
+            pip.show(heardRealAudio ? "عم يسمع… بانتظار أول جملة" : placeholderText)
         }
     }
 
@@ -762,6 +775,11 @@ final class SessionViewModel: ObservableObject {
             var peak: Float = 0
             for sample in frame.samples where abs(sample) > peak { peak = abs(sample) }
             ringPeakWindow = max(ringPeakWindow, peak)
+        if peak > 0.0001, !heardRealAudio {
+            heardRealAudio = true
+            pip.show("عم يسمع. رح يطلع النص العربي")
+            log("ring audio is real (peak \(String(format: "%.4f", peak))); the banner is live")
+        }
         }
         if framesReceived == 1 {
             let head = frame.samples.prefix(5).map { String(format: "%.4f", $0) }.joined(separator: ",")

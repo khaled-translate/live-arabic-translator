@@ -184,10 +184,20 @@ extension PiPManager: AVPictureInPictureControllerDelegate {
     }
 
     func pictureInPictureControllerDidStopPictureInPicture(_ pictureInPictureController: AVPictureInPictureController) {
+        let wasPossible = pictureInPictureController.isPictureInPicturePossible
         isActive = false
         hasCaption = false
         lastCaption = ""
+        // Who stopped it matters: the user closing the window is fine, the system taking it away
+        // while a broadcast runs is not, and the two look identical from the app otherwise.
+        onLog?("pip: stopped (still possible=\(wasPossible), app was \(UIApplication.shared.applicationState == .active ? "active" : "in the background"))")
         onStoppedBySystem?()
+    }
+
+    func pictureInPictureController(_ pictureInPictureController: AVPictureInPictureController,
+                                    restoreUserInterfaceForPictureInPictureStopWithCompletionHandler completionHandler: @escaping (Bool) -> Void) {
+        onLog?("pip: the system asked us to restore the window")
+        completionHandler(true)
     }
 
     func pictureInPictureController(_ pictureInPictureController: AVPictureInPictureController,
