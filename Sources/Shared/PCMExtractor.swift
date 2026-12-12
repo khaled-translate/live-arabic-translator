@@ -86,11 +86,11 @@ enum PCMExtractor {
             case (true, _): return Float(base.loadUnaligned(fromByteOffset: index * 8, as: Double.self))
             case (false, 16):
                 let raw = base.loadUnaligned(fromByteOffset: index * 2, as: UInt16.self)
-                let value = bigEndian ? Int16(bigEndian: raw) : Int16(bitPattern: raw)
+                let value = Int16(bitPattern: bigEndian ? raw.byteSwapped : raw)
                 return Float(value) / 32768
             default:
                 let raw = base.loadUnaligned(fromByteOffset: index * 4, as: UInt32.self)
-                let value = bigEndian ? Int32(bigEndian: raw) : Int32(bitPattern: raw)
+                let value = Int32(bitPattern: bigEndian ? raw.byteSwapped : raw)
                 return Float(value) / 2147483648
             }
         }
