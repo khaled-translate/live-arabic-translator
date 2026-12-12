@@ -69,37 +69,52 @@ final class SampleHandler: RPBroadcastSampleHandler {
     }
 
     /// One AVAudioConverter per input rate, reused for every buffer of that rate.
+    ///
+    /// The conversion is drained properly: the input block hands the source buffer over once and
+    /// then says .noDataNow, and the output is read in a loop while the status is .haveData. A
+    /// single convert() call with a short output buffer silently produces zeros.
     private func resample(_ samples: [Float], from rate: Double, to target: AVAudioFormat) -> [Float] {
         if rate == target.sampleRate { return samples }
-        guard let inputFormat = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: rate, channels: 1, interleaved: false) else {
-            return []
-        }
-        if converter == nil || converterInputRate != rate {
-            converter = AVAudioConverter(from: inputFormat, to: target)
-            converterInputRate = rate
-        }
-        guard let converter,
-              let input = AVAudioPCMBuffer(pcmFormat: inputFormat, frameCapacity: AVAudioFrameCount(samples.count)),
+        guard let inputFormat = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: rate, channels: 1, interleaved: false),
+              let input = AVAudioPCMBuffer(pcmFormat: inputFormat, frameCapacity: AVAudioFrameCount(max(1, samples.count))),
               let channel = input.floatChannelData?[0] else { return [] }
         input.frameLength = AVAudioFrameCount(samples.count)
         samples.withUnsafeBufferPointer { source in
             guard let base = source.baseAddress else { return }
             channel.update(from: base, count: samples.count)
         }
-        let capacity = AVAudioFrameCount(Double(samples.count) * target.sampleRate / rate) + 64
-        guard let output = AVAudioPCMBuffer(pcmFormat: target, frameCapacity: capacity) else { return [] }
-        var fed = false
-        var error: NSError?
-        converter.convert(to: output, error: &error) { _, status in
-            if fed {
-                status.pointee = .noDataNow
-                return nil
-            }
-            fed = true
-            status.pointee = .haveData
-            return input
+
+        if converter == nil || converterInputRate != rate {
+            converter = AVAudioConverter(from: inputFormat, to: target)
+            converterInputRate = rate
+            appendLog("converter built \(Int(rate))Hz mono float32 -> \(Int(target.sampleRate))Hz mono float32, ok=\(converter != nil)")
         }
-        guard error == nil, let channel = output.floatChannelData?[0], output.frameLength > 0 else { return [] }
-        return Array(UnsafeBufferPointer(start: channel, count: Int(output.frameLength)))
+        guard let converter else { return [] }
+
+        let capacity = max(128, AVAudioFrameCount(Double(samples.count) * target.sampleRate / rate) + 64)
+        var output: [Float] = []
+        var fed = false
+        while true {
+            guard let out = AVAudioPCMBuffer(pcmFormat: target, frameCapacity: capacity) else { break }
+            var error: NSError?
+            let status = converter.convert(to: out, error: &error) { _, outStatus in
+                if fed {
+                    outStatus.pointee = .noDataNow
+                    return nil
+                }
+                fed = true
+                outStatus.pointee = .haveData
+                return input
+            }
+            if let error {
+                appendLog("converter error \(error.domain) \(error.code): \(error.localizedDescription)")
+                break
+            }
+            if out.frameLength > 0, let samplesOut = out.floatChannelData?[0] {
+                output.append(contentsOf: UnsafeBufferPointer(start: samplesOut, count: Int(out.frameLength)))
+            }
+            if status != .haveData { break }
+        }
+        return output
     }
 }

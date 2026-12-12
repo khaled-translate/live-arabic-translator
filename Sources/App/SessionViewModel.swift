@@ -588,8 +588,9 @@ final class SessionViewModel: ObservableObject {
         guard !sessionReleaseTried, framesReceived > 0, silentWindows >= 2,
               Date().timeIntervalSince(startedAt) > 10 else { return }
         sessionReleaseTried = true
-        let note = transcriber.releaseSessionForCapture()
-        log("capture is silent: \(note)")
+        // Alert only. Nothing in the capture path may touch AVAudioSession while a broadcast is
+        // running; reconfiguring it mid-capture was killing the audio ourselves.
+        log("ring audio has been silent for \(silentWindows) windows (peak under 0.001); not touching the audio session during a broadcast")
     }
 
     /// Audio is flowing and the recogniser has said nothing. Before blaming the capture, feed the

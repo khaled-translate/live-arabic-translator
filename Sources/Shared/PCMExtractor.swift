@@ -44,7 +44,7 @@ enum PCMExtractor {
             return .failure(.noFormat)
         }
         let asbd = streamDescription.pointee
-        let text = describe(asbd)
+        let text = describe(asbd) + ((asbd.mFormatFlags & kAudioFormatFlagIsBigEndian) != 0 ? " big-endian" : "")
         let flags = asbd.mFormatFlags
         let isFloat = (flags & kAudioFormatFlagIsFloat) != 0
         let isSigned = (flags & kAudioFormatFlagIsSignedInteger) != 0
@@ -75,13 +75,23 @@ enum PCMExtractor {
 
         let buffers = UnsafeMutableAudioBufferListPointer(list.unsafeMutablePointer)
         let bytesPerSample = bits / 8
+        // ReplayKit can hand over big-endian integers. Reading those as little-endian produces
+        // numbers that look like noise or silence, which is exactly the shape of the bug this
+        // field log chased.
+        let bigEndian = (flags & kAudioFormatFlagIsBigEndian) != 0
 
         func sample(_ base: UnsafeRawPointer, _ index: Int) -> Float {
             switch (isFloat, bits) {
             case (true, 32): return base.loadUnaligned(fromByteOffset: index * 4, as: Float.self)
             case (true, _): return Float(base.loadUnaligned(fromByteOffset: index * 8, as: Double.self))
-            case (false, 16): return Float(base.loadUnaligned(fromByteOffset: index * 2, as: Int16.self)) / 32768
-            default: return Float(base.loadUnaligned(fromByteOffset: index * 4, as: Int32.self)) / 2147483648
+            case (false, 16):
+                let raw = base.loadUnaligned(fromByteOffset: index * 2, as: UInt16.self)
+                let value = bigEndian ? Int16(bigEndian: raw) : Int16(bitPattern: raw)
+                return Float(value) / 32768
+            default:
+                let raw = base.loadUnaligned(fromByteOffset: index * 4, as: UInt32.self)
+                let value = bigEndian ? Int32(bigEndian: raw) : Int32(bitPattern: raw)
+                return Float(value) / 2147483648
             }
         }
 

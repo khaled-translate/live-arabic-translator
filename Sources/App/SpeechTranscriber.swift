@@ -54,6 +54,8 @@ final class SpeechTranscriber {
     private var task: SFSpeechRecognitionTask?
     private(set) var usesOnDeviceRecognition = false
     private var generation = 0
+    private var droppedFrames = 0
+    private var lastRMSLog = Date(timeIntervalSince1970: 0)
 
     init(localeIdentifier: String = SharedConfig.defaultSourceLanguage) {
         languageCode = localeIdentifier
@@ -98,9 +100,11 @@ final class SpeechTranscriber {
 
     func start() throws {
         guard let recognizer, recognizer.isAvailable else { throw TranscriptionError.recognizerUnavailable }
-        stop()
 
-        let session = activateAudioSession()
+        // Install the new request and bump the generation BEFORE the old task is cancelled: a
+        // cancelled task reports an error, and with the old generation still current that error
+        // was taken as a real failure and started another restart.
+        let previousTask = task
         let request = SFSpeechAudioBufferRecognitionRequest()
         request.shouldReportPartialResults = true
         request.taskHint = .dictation
@@ -111,9 +115,13 @@ final class SpeechTranscriber {
         self.request = request
         generation += 1
         let mine = generation
+        previousTask?.cancel()
+        task = nil
         counterLock.lock(); handedFrames = 0; partials = 0; ended = false
         lastPartialAt = nil; startedAt = Date(); counterLock.unlock()
-        onLog?("speech: listening in \(languageCode), on-device \(usesOnDeviceRecognition ? "yes" : "no"), permission \(SpeechTranscriber.describe(SFSpeechRecognizer.authorizationStatus())), \(session)")
+        // Buffer-fed recognition needs no audio session of its own; touching one during a
+        // broadcast is what let the watchdog reconfigure it mid-capture.
+        onLog?("speech: listening in \(languageCode), on-device \(usesOnDeviceRecognition ? "yes" : "no"), permission \(SpeechTranscriber.describe(SFSpeechRecognizer.authorizationStatus())), audio session untouched")
 
         task = recognizer.recognitionTask(with: request) { [weak self] result, error in
             guard let self, self.generation == mine else { return }
@@ -127,8 +135,11 @@ final class SpeechTranscriber {
                 }
             }
             if let error {
-                self.counterLock.lock(); self.ended = true; self.counterLock.unlock()
                 let e = error as NSError
+                // 216 is "cancelled" in the assistant domain and 3072 in the URL domain: neither
+                // is a failure, and treating them as one is what made the restart carousel.
+                if e.code == 216 || e.code == 3072 { return }
+                self.counterLock.lock(); self.ended = true; self.counterLock.unlock()
                 self.onError?("\(e.localizedDescription) [\(e.domain) \(e.code)]")
             }
         }
@@ -216,6 +227,7 @@ final class SpeechTranscriber {
     @discardableResult
     func append(_ frame: AudioFrame) -> Bool {
         guard let request else {
+            counterLock.lock(); droppedFrames += 1; counterLock.unlock()
             onLog?("speech: dropped a frame, no recognition request")
             return false
         }
@@ -234,7 +246,23 @@ final class SpeechTranscriber {
             channel.update(from: base, count: frame.samples.count)
         }
         request.append(buffer)
-        counterLock.lock(); handedFrames += 1; counterLock.unlock()
+        counterLock.lock()
+        handedFrames += 1
+        let now = Date()
+        let due = now.timeIntervalSince(lastRMSLog) >= 2
+        if due { lastRMSLog = now }
+        let fed = handedFrames
+        let droppedNow = droppedFrames
+        counterLock.unlock()
+        if due {
+            // The one number that separates "the audio is silence" from "the recogniser is not
+            // answering": RMS of exactly the buffer that was just appended.
+            var sum: Double = 0
+            for sample in frame.samples { sum += Double(sample) * Double(sample) }
+            let rms = frame.samples.isEmpty ? 0 : (sum / Double(frame.samples.count)).squareRoot()
+            onLog?(String(format: "append: fed %d, dropped %d, %d Hz, frameLength %d, rms %.4f",
+                          fed, droppedNow, Int(frame.sampleRate), frame.samples.count, rms))
+        }
         return true
     }
 
@@ -244,6 +272,7 @@ final class SpeechTranscriber {
     }
 
     func stop() {
+        // Any callback still in flight belongs to the request being torn down.
         generation += 1
         request?.endAudio()
         task?.cancel()
