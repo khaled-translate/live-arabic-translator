@@ -76,27 +76,52 @@ final class PiPManager: NSObject, ObservableObject {
             lastError = "Picture in Picture could not be created."
             return
         }
-        if !controller.isPictureInPicturePossible {
-            onLog?("pip: start asked while not possible (the caption view is not on screen yet)")
+        beginStart(controller, attempt: 1)
+    }
+
+    /// Asks for the window only once the system says it can have one, and says out loud what it
+    /// saw each time. AVKit answers a start it does not like with -1001 and no reason, so the
+    /// three things it checks (app in front, layer ready, window possible) are logged instead.
+    private func beginStart(_ controller: AVPictureInPictureController, attempt: Int) {
+        let inFront = UIApplication.shared.applicationState == .active
+        let ready = displayLayer.isReadyForDisplay
+        let possible = controller.isPictureInPicturePossible
+        onLog?("pip: ask #\(attempt) appInFront=\(inFront) layerReady=\(ready) possible=\(possible)")
+
+        guard inFront else {
+            lastError = "The floating window has to be started while the app is in front."
+            onLog?("pip: not asking, the app is not in front")
+            return
+        }
+        guard ready, possible else {
+            guard attempt < 12 else {
+                lastError = "The caption view never became ready for the floating window (layerReady=\(ready), possible=\(possible))."
+                onLog?("pip: \(lastError ?? "")")
+                return
+            }
+            // Keep a frame moving through the layer: it only reports ready once it has rendered one.
+            refreshLastFrame()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
+                guard let self else { return }
+                self.beginStart(controller, attempt: attempt + 1)
+            }
+            return
         }
         controller.startPictureInPicture()
-        // The result arrives on the delegate a moment later, so do not call it a failure here.
-        // If nothing has happened after a second, say why in plain words.
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
             guard let self, !self.isActive, self.lastError == nil else { return }
-            if controller.isPictureInPicturePossible {
-                // One retry: the first ask can land before the layer has a frame.
-                self.onLog?("pip: not active after 1.5s, asking once more")
-                controller.startPictureInPicture()
-                DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
-                    guard let self, !self.isActive, self.lastError == nil else { return }
-                    self.lastError = "Picture in Picture did not start (possible=\(controller.isPictureInPicturePossible))."
-                    self.onLog?("pip: \(self.lastError ?? "")")
-                }
-            } else {
-                self.lastError = "Picture in Picture needs the caption view on screen in the app first."
-                self.onLog?("pip: \(self.lastError ?? "")")
-            }
+            self.lastError = "Picture in Picture did not start (possible=\(controller.isPictureInPicturePossible))."
+            self.onLog?("pip: \(self.lastError ?? "")")
+        }
+    }
+
+    /// Re-enqueues the last rendered frame so the layer has something to show while we wait.
+    private func refreshLastFrame() {
+        if let buffer = lastPixelBuffer {
+            enqueue(buffer)
+        } else if let buffer = CaptionFrameRenderer.pixelBuffer(text: lastCaption.isEmpty ? "بانتظار الصوت…" : lastCaption) {
+            lastPixelBuffer = buffer
+            enqueue(buffer)
         }
     }
 

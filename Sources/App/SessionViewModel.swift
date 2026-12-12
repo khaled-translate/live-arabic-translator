@@ -258,13 +258,13 @@ final class SessionViewModel: ObservableObject {
         pip.onStoppedBySystem = { [weak self] in
             Task { @MainActor in
                 guard let self, self.isRunning else { return }
-                self.log("Floating window was stopped by the system; asking for it again")
-                self.toggleFloatingCaptions()
-                // The system can refuse a start from the background. When he comes back to the
-                // app, ask once more instead of leaving him without captions.
-                DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
-                    guard let self, self.isRunning, !self.pip.isActive else { return }
-                    self.log("Floating window still down after the system stopped it; will retry when the app is in front")
+                if UIApplication.shared.applicationState == .active {
+                    self.log("Floating window was stopped by the system; asking for it again")
+                    self.toggleFloatingCaptions()
+                } else {
+                    // AVKit answers a start from the background with -1001, so never ask there.
+                    // The window comes back on its own when the app returns to the front.
+                    self.log("Floating window was stopped by the system while the app was in the background; not asking from here")
                 }
             }
         }
