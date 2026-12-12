@@ -199,6 +199,7 @@ private struct GeminiKeyRow: View {
     @State private var saved = GeminiKey.exists
     @State private var status: String?
     @State private var error: String?
+    @State private var confirmingDelete = false
     @FocusState private var fieldFocused: Bool
 
     var body: some View {
@@ -213,6 +214,12 @@ private struct GeminiKeyRow: View {
                         fieldFocused = true
                     }
                     .accessibilityIdentifier("geminiKeyChange")
+                    Button(role: .destructive) {
+                        confirmingDelete = true
+                    } label: {
+                        Text("امسح")
+                    }
+                    .accessibilityIdentifier("geminiKeyDelete")
                 }
             } else {
                 // A real system paste button: one tap, no typing, no permission prompt.
@@ -247,6 +254,17 @@ private struct GeminiKeyRow: View {
         .contentShape(Rectangle())
         .onTapGesture {
             if !saved || editing { fieldFocused = true }
+        }
+        .confirmationDialog("تمسح مفتاح Gemini من الجهاز؟", isPresented: $confirmingDelete, titleVisibility: .visible) {
+            Button("امسح المفتاح", role: .destructive) {
+                GeminiKey.delete()
+                saved = GeminiKey.exists
+                editing = false
+                draft = ""
+                error = nil
+                status = "انمسح المفتاح. رح يرجع النص من ترجمة Apple على الجهاز."
+            }
+            Button("إلغاء", role: .cancel) {}
         }
     }
 

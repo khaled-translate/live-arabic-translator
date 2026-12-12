@@ -46,4 +46,14 @@ enum GeminiKey {
             throw NSError(domain: NSOSStatusErrorDomain, code: Int(status))
         }
     }
+
+    /// Wipes the stored key. The app then falls back to Apple's on-device translation.
+    static func delete() {
+        let base: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account
+        ]
+        SecItemDelete(base as CFDictionary)
+    }
 }
