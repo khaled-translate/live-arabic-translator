@@ -756,7 +756,8 @@ final class SessionViewModel: ObservableObject {
             ringPeakWindow = max(ringPeakWindow, peak)
         }
         if framesReceived == 1 {
-            log("First frame from \(source.title): \(frame.samples.count) samples at \(Int(frame.sampleRate))Hz")
+            let head = frame.samples.prefix(5).map { String(format: "%.4f", $0) }.joined(separator: ",")
+            log("First frame from \(source.title): \(frame.samples.count) samples at \(Int(frame.sampleRate))Hz, first5 [\(head)]")
             if !pip.isActive {
                 toggleFloatingCaptions()
                 log("Audio arrived, asked for the floating window")

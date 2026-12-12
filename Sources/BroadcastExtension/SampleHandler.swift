@@ -23,6 +23,31 @@ final class SampleHandler: RPBroadcastSampleHandler {
     }
 
     private var bufferCount = 0
+    private var loggedASBD = false
+    private var lastRawLog = Date(timeIntervalSince1970: 0)
+
+    private func describeASBD(_ asbd: AudioStreamBasicDescription) -> String {
+        let f = asbd.mFormatFlags
+        var parts: [String] = []
+        parts.append("rate \(Int(asbd.mSampleRate))")
+        parts.append("channels \(asbd.mChannelsPerFrame)")
+        parts.append("bits \(asbd.mBitsPerChannel)")
+        parts.append("bytesPerFrame \(asbd.mBytesPerFrame)")
+        parts.append("bytesPerPacket \(asbd.mBytesPerPacket)")
+        parts.append("framesPerPacket \(asbd.mFramesPerPacket)")
+        parts.append((f & kAudioFormatFlagIsFloat) != 0 ? "float" : ((f & kAudioFormatFlagIsSignedInteger) != 0 ? "signed-int" : "unsigned-int"))
+        parts.append((f & kAudioFormatFlagIsNonInterleaved) != 0 ? "non-interleaved" : "interleaved")
+        parts.append((f & kAudioFormatFlagIsBigEndian) != 0 ? "big-endian" : "little-endian")
+        parts.append((f & kAudioFormatFlagIsPacked) != 0 ? "packed" : "unpacked")
+        return parts.joined(separator: " ")
+    }
+
+    private func describeSamples(_ samples: [Float]) -> String {
+        var peak: Float = 0
+        for sample in samples { peak = max(peak, abs(sample)) }
+        let head = samples.prefix(5).map { String(format: "%.4f", $0) }.joined(separator: ",")
+        return String(format: "peak %.5f first5 [%@]", peak, head)
+    }
     private var loggedFirstAudio = false
 
     /// One line into the shared container. The extension cannot log anywhere else and the app
@@ -55,12 +80,42 @@ final class SampleHandler: RPBroadcastSampleHandler {
         // the same as a buffer that never arrived.
         writer?.noteBuffer(isAppAudio: sampleBufferType == .audioApp)
         guard sampleBufferType == .audioApp, let writer, let targetFormat else { return }
+        if !loggedASBD,
+           let format = CMSampleBufferGetFormatDescription(sampleBuffer),
+           let stream = CMAudioFormatDescriptionGetStreamBasicDescription(format) {
+            loggedASBD = true
+            appendLog("ASBD \(describeASBD(stream.pointee))")
+        }
+        // The buffer as ReplayKit hands it, before anything of ours touches it.
+        if Date().timeIntervalSince(lastRawLog) >= 1, let block = CMSampleBufferGetDataBuffer(sampleBuffer) {
+            lastRawLog = Date()
+            var length = 0
+            var pointer: UnsafeMutablePointer<Int8>?
+            if CMBlockBufferGetDataPointer(block, atOffset: 0, lengthAtOffsetOut: nil, totalLengthOut: &length, dataPointerOut: &pointer) == noErr,
+               let pointer, length >= 4 {
+                let bytes = UnsafeRawPointer(pointer)
+                let sampleCount = min(5, length / 4)
+                var head: [String] = []
+                for i in 0..<sampleCount {
+                    let raw = bytes.loadUnaligned(fromByteOffset: i * 4, as: UInt32.self)
+                    let asFloat = Float(bitPattern: raw)
+                    head.append(String(format: "%@/%.4f", String(raw, radix: 16), asFloat))
+                }
+                appendLog("raw buffer \(length) bytes, first5 [\(head.joined(separator: ","))]")
+            }
+        }
         // The app-side extractor already understands every format ReplayKit hands out (16 and 32
         // bit integers, float, planar or interleaved) and is covered by its own tests.
         guard case .success(let audio) = PCMExtractor.convert(sampleBuffer), !audio.samples.isEmpty else { return }
 
+        if bufferCount <= 3 || bufferCount % 200 == 0 {
+            appendLog("extracted \(audio.samples.count) samples at \(Int(audio.sampleRate))Hz: \(describeSamples(audio.samples))")
+        }
         let resampled = resample(audio.samples, from: audio.sampleRate, to: targetFormat)
         guard !resampled.isEmpty else { return }
+        if bufferCount <= 3 || bufferCount % 200 == 0 {
+            appendLog("converted \(resampled.count) samples: \(describeSamples(resampled))")
+        }
         resampled.withUnsafeBufferPointer { writer.write($0) }
         writer.noteFrames(resampled.count)
         if bufferCount % 50 == 0 {
