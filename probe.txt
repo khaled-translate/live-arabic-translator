@@ -1,0 +1,286 @@
+date: Sat Dec 12 13:24:14 UTC 2026
+--- xcodes ---
+/Applications/Xcode_27.0.0.app
+/Applications/Xcode_27.0.app
+/Applications/Xcode_27.1.0.app
+/Applications/Xcode_27.1.app
+/Applications/Xcode_27.2.0.app
+/Applications/Xcode_27.2.app
+/Applications/Xcode_27.app
+/Applications/Xcode.app
+--- default ---
+Xcode 27.2
+Build version 27B52
+ios sdk: /Applications/Xcode_27.2.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS27.2.sdk
+--- sck headers ---
+=== SCContentSharingPicker.h (full) ===
+#import <Foundation/Foundation.h>
+#import <ScreenCaptureKit/ScreenCaptureKit.h>
+NS_ASSUME_NONNULL_BEGIN
+/*!
+ @typedef SCContentSharingPickerMode
+ @abstract SCContentSharingPickerModeSingleWindow picker mode for single window selection
+ @constant SCContentSharingPickerModeMultipleWindows picker mode for multiple window selection
+ @constant SCContentSharingPickerModeSingleApplication picker mode for application selection
+ @constant SCContentSharingPickerModeSingleDisplay picker mode for full display selection
+*/
+typedef NS_OPTIONS(NSUInteger, SCContentSharingPickerMode) {
+    SCContentSharingPickerModeSingleWindow          = 1 << 0,
+    SCContentSharingPickerModeMultipleWindows       = 1 << 1,
+    SCContentSharingPickerModeSingleApplication     = 1 << 2,
+    SCContentSharingPickerModeMultipleApplications  = 1 << 3,
+    SCContentSharingPickerModeSingleDisplay         = 1 << 4
+} API_AVAILABLE(macos(14.0), macCatalyst(18.2)) API_UNAVAILABLE(ios, visionos, tvos);
+@protocol SCContentSharingPickerObserver;
+/*!
+ @abstract SCContentSharingPickerConfiguration
+ @discussion SCContentSharingPickerConfiguration is an object which can optionally be set on the SCContentSharingPicker for customized configuration.
+*/
+API_AVAILABLE(macos(14.0), macCatalyst(18.2), ios(27.0), visionos(27.0), tvos(27.0))
+NS_REFINED_FOR_SWIFT
+@interface SCContentSharingPickerConfiguration <NSCopying>: NSObject
+/*!
+ @abstract allowedPickerModes Limits the type of selections available to the user when the picker is presented. Default is 0, no excluded picking modes
+ */
+@property (nonatomic, assign) SCContentSharingPickerMode allowedPickerModes API_AVAILABLE(macos(14.0), macCatalyst(18.2)) API_UNAVAILABLE(ios, visionos, tvos);
+/*!
+ @abstract excludedWindowIDs Excludes CGWindowIDs for picking
+ */
+@property (nonatomic, strong) NSArray<NSNumber *> *excludedWindowIDs API_AVAILABLE(macos(14.0), macCatalyst(18.2)) API_UNAVAILABLE(ios, visionos, tvos);
+/*!
+ @abstract excludedBundleIDs Excludes bundle IDs for picking
+ */
+@property (nonatomic, strong) NSArray<NSString *> *excludedBundleIDs API_AVAILABLE(macos(14.0), macCatalyst(18.2)) API_UNAVAILABLE(ios, visionos, tvos);
+/*!
+ @abstract allowsChangingSelectedContent Controls if the user can make updates to the content filter after the initial selection. Defaults is YES.
+ */
+@property (nonatomic, assign) BOOL allowsChangingSelectedContent API_AVAILABLE(macos(14.0), macCatalyst(18.2)) API_UNAVAILABLE(ios, visionos, tvos);
+/*!
+ @abstract showsMicrophoneControl Indicates whether the system picker view will show microphone control for user. Default is NO.
+ */
+@property (nonatomic, assign) BOOL showsMicrophoneControl API_AVAILABLE(ios(27.0), visionos(27.0)) API_UNAVAILABLE(macos, macCatalyst, tvos);
+/*!
+ @abstract showsCameraControl Indicates whether the system picker will show camera control for user. Default is NO. Only applies when presenting the picker for the current application
+ */
+@property (nonatomic, assign) BOOL showsCameraControl API_AVAILABLE(ios(27.0)) API_UNAVAILABLE(macos, macCatalyst, tvos, visionos);
+@end
+/*!
+ @abstract SCContentSharingPicker
+ @discussion SCContentSharingPicker is an object created by client applications to opt-in to Control Center's content picker
+*/
+API_AVAILABLE(macos(14.0), macCatalyst(18.2), ios(27.0), visionos(27.0), tvos(27.0))
+@interface SCContentSharingPicker : NSObject
+- (instancetype)init NS_UNAVAILABLE;
++ (instancetype)new NS_UNAVAILABLE;
+/*!
+ @abstract sharedPicker the singleton shared picker for the application
+ */
+@property (class, readonly) SCContentSharingPicker *sharedPicker;
+/*!
+ @abstract defaultConfiguration for the content sharing picker. If a stream does not have a configuration, the default configuration will be used.
+ */
+@property (nonatomic, copy) SCContentSharingPickerConfiguration *defaultConfiguration NS_REFINED_FOR_SWIFT;
+/*!
+ @abstract maximumStreamCount An integer value that, if set, limits when Control Center will show the UI to present a picker with no associated stream. If set to 0, Control Center will never ever show UI to present a picker without an associated stream.
+ */
+@property (nonatomic, nullable, strong) NSNumber *maximumStreamCount API_AVAILABLE(macos(14.0), macCatalyst(18.2)) API_UNAVAILABLE(ios, visionos, tvos) NS_REFINED_FOR_SWIFT;
+/*!
+ @abstract active A picker needs to be marked as active to enable user interaction with system UI (displayed picker, video menu bar, directly from a window). If the picker is not marked as active, when present is called, the displayed picker UI will not appear, and user will not be able to share content from system UI to your application.
+ */
+@property (nonatomic, assign, getter=isActive) BOOL active;
+/*!
+ @abstract available Indicates whether screen recording is available on this device.
+ @discussion Returns YES if screen recording is supported and allowed on this device.
+ */
+@property (nonatomic, readonly, getter=isAvailable) BOOL available API_AVAILABLE(macos(27.0), macCatalyst(27.0), ios(27.0), visionos(27.0), tvos(27.0));
+/*!
+ @abstract addObserver:
+ @param observer the observer object that adheres to SCContentSharingPickerObserver protocol
+ @discussion Adds an observer object that will receive the results of user interaction with a displayed picker
+*/
+- (void)addObserver:(id<SCContentSharingPickerObserver>)observer;
+/*!
+ @abstract removeObserver:
+ @param observer the observer object that adheres to SCContentSharingPickerObserver protocol
+ @discussion Removes an observer object that will receive the results of user interaction with a displayed picker
+*/
+- (void)removeObserver:(id<SCContentSharingPickerObserver>)observer;
+/*!
+ @abstract setConfiguration:forStream:
+ @param pickerConfig configuration for the picker
+ @param stream stream for optional picking configuration
+ @discussion Sets optional configuration for the picker for a specific stream. If this is not set, the stream will use the defaultConfiguration instead
+*/
+- (void)setConfiguration:(nullable SCContentSharingPickerConfiguration *)pickerConfig forStream:(SCStream *)stream NS_REFINED_FOR_SWIFT;
+/*!
+ @abstract present
+ @discussion show content sharing picker to get content for updating a new stream
+*/
+- (void)present API_AVAILABLE(macos(14.0), macCatalyst(18.2), ios(27.0), visionos(27.0)) API_UNAVAILABLE(tvos);
+/*!
+ @abstract presentPickerUsingContentStyle:
+ @param contentStyle the mode in which picking should start
+ @discussion Takes a person straight into picking particular windows or displays
+*/
+- (void)presentPickerUsingContentStyle:(SCShareableContentStyle)contentStyle API_AVAILABLE(macos(14.0), macCatalyst(18.2), ios(27.0), visionos(27.0), tvos(27.0));
+/*!
+ @abstract presentPickerForStream:
+ @param stream the stream to update
+ @discussion show content sharing picker with an existing stream
+*/
+- (void)presentPickerForStream:(SCStream *)stream API_AVAILABLE(macos(14.0), macCatalyst(18.2)) API_UNAVAILABLE(ios, visionos, tvos);
+/*!
+ @abstract presentPickerForStream:usingContentStyle:
+ @param stream the stream that the picker will display
+ @param contentStyle the mode in which picking should start
+ @discussion Takes a person straight into picking particular windows or displays
+*/
+- (void)presentPickerForStream:(SCStream *)stream usingContentStyle:(SCShareableContentStyle)contentStyle API_AVAILABLE(macos(14.0), macCatalyst(18.2)) API_UNAVAILABLE(ios, visionos, tvos);
+/*!
+ @abstract presentPickerForCurrentApplication
+ @discussion Shows the content sharing picker for capturing the current application only.
+*/
+- (void)presentPickerForCurrentApplication API_AVAILABLE(ios(27.0), visionos(27.0), tvos(27.0)) API_UNAVAILABLE(macos, macCatalyst);
+@end
+/*!
+ @abstract SCContentSharingPickerObserver
+ @discussion SCContentSharingPickerObserver the protocol that is used to inform client when the picker did make selection or cancel
+*/
+API_AVAILABLE(macos(14.0), macCatalyst(18.2), ios(27.0), visionos(27.0), tvos(27.0))
+@protocol SCContentSharingPickerObserver <NSObject>
+/*!
+ @abstract contentSharingPicker:didCancelforStream:
+ @param picker the SCContentSharingPicker object
+ @param stream the optional associated stream for this picker
+ @discussion the observer callback method when the picker has been canceled with no selection.
+*/
+- (void)contentSharingPicker:(SCContentSharingPicker *)picker didCancelForStream:(nullable SCStream *)stream;
+/*!
+ @abstract contentSharingPicker:didUpdateWithFilter:forStream:
+ @param picker the SCContentSharingPicker object
+ @param filter the updated filter
+ @param stream the updated stream
+ @discussion the observer callback method when the user has finished updating content for a stream
+*/
+- (void)contentSharingPicker:(SCContentSharingPicker *)picker didUpdateWithFilter:(SCContentFilter *)filter forStream:(nullable SCStream *)stream;
+/*!
+ @abstract contentSharingPickerStartDidFailWithError:
+ @param error the error denoted for the failure to start picker
+ @discussion the observer callback method when the picker was asked to start but failed to do so.
+*/
+- (void)contentSharingPickerStartDidFailWithError:(NSError *)error;
+@end
+NS_ASSUME_NONNULL_END
+=== SCStream.h (audio bits) ===
+28: @constant SCStreamOutputTypeAudio audio sample output type.
+29: @constant SCStreamOutputTypeMicrophone microphone audio sample output type.
+31: SCStreamOutputTypeAudio is an audio capture sample buffer. This sample buffer that is wrapping an audio buffer list. The format of the audio buffer is based on sampleRate and channelCount set in SCStreamConfiguration.
+32: SCStreamOutputTypeMicrophone is a microphone audio capture sample buffer. This sample buffer that is wrapping an audio buffer list. The format of the audio buffer is based on the selected microphone capture device's native format.
+313: @abstract SCStreamProperty that specifies whether the audio will be captured.  By default audio is not captured.
+315:@property(nonatomic, assign) BOOL capturesAudio API_AVAILABLE(macos(13.0), macCatalyst(18.2), ios(27.0), visionos(27.0), tvos(27.0));
+318: @abstract SCStreamProperty to specify the sample rate for audio. Default is set to 48000.
+328: @abstract SCAudioProperty whether to exclude audio from current process. Default is set to NO.
+330:@property(nonatomic, assign) BOOL excludesCurrentProcessAudio API_AVAILABLE(macos(13.0), macCatalyst(18.2), ios(27.0), visionos(27.0), tvos(27.0));
+378: @abstract SCStreamProperty that specifies whether the microphone audio will be captured.  By default microphone is not captured. on iOS and visionos, client can configure showsMicrophoneControl in SCContentSharingPickerConfiguration for user to choose enable microphone capture or not
+380:@property(nonatomic, assign) BOOL captureMicrophone API_AVAILABLE(macos(15.0), macCatalyst(18.2)) API_UNAVAILABLE(ios, visionos, tvos);
+500: @abstract addStreamOutput:type:sampleHandlerQueue:error:
+505: @discussion An SCStreamOutput protocol object instance can only be added to a session using -addStreamOutput: Returns a BOOL denoting if the add was successful
+507:- (BOOL)addStreamOutput:(id<SCStreamOutput>)output type:(SCStreamOutputType)type sampleHandlerQueue:(dispatch_queue_t _Nullable)sampleHandlerQueue error:(NSError **)error NS_SWIFT_ASYNC_NAME (addStreamOutput(_:type:sampleHandlerQueue:)) NS_SWIFT_NAME (addStreamOutput(_:type:sampleHandlerQueue:));
+514: @discussion An SCStreamOutput protocol object instance can only be removed to a session using -addStreamOutput: Returns a BOOL denoting if the remove was successful
+536: @abstract startCaptureWithCompletionHandler:
+540:- (void)startCaptureWithCompletionHandler:(nullable void (^)(NSError *_Nullable error))completionHandler;
+554: @discussion Returns a BOOL denoting if the add was successful. Currently only support one recordingOutput on a stream. To guarantee the first sample captured in the stream to be written into the recording file, client need to add recordingOutput before startCapture. Delegate for recordingDidStart will be notified in SCRecordingOutput or recordingDidFinishWithError will be notified with an error associated if recording failed to start.
+=== SCStreamOutput types ===
+/Applications/Xcode_27.2.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS27.2.sdk/System/Library/Frameworks/ScreenCaptureKit.framework/Headers/SCStream.h:24: @typedef SCStreamOutputType
+/Applications/Xcode_27.2.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS27.2.sdk/System/Library/Frameworks/ScreenCaptureKit.framework/Headers/SCStream.h:25: @constant SCStreamOutputTypeScreen screen sample output type.
+/Applications/Xcode_27.2.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS27.2.sdk/System/Library/Frameworks/ScreenCaptureKit.framework/Headers/SCStream.h:27:    SCStreamOutputTypeScreen is a screen capture sample buffer. This sample buffer that is wrapping a CMSampleBuffer that is backed by an IOSurface. The width and height of the sample buffer is what is defined in the SCStreamConfiguration for width and height. The sample buffer will be called back on the provided queue when adding a SCStreamOutput. The pixel format of the sample buffer will be what is defined in the SCStreamConfiguration. In the case of multiple window capture, the width and height will be that of the display passed in for the filter. The background color of multiwindow sample buffers will be default black and can be set through the SCStreamConfiguration.
+/Applications/Xcode_27.2.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS27.2.sdk/System/Library/Frameworks/ScreenCaptureKit.framework/Headers/SCStream.h:28: @constant SCStreamOutputTypeAudio audio sample output type.
+/Applications/Xcode_27.2.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS27.2.sdk/System/Library/Frameworks/ScreenCaptureKit.framework/Headers/SCStream.h:29: @constant SCStreamOutputTypeMicrophone microphone audio sample output type.
+/Applications/Xcode_27.2.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS27.2.sdk/System/Library/Frameworks/ScreenCaptureKit.framework/Headers/SCStream.h:31: SCStreamOutputTypeAudio is an audio capture sample buffer. This sample buffer that is wrapping an audio buffer list. The format of the audio buffer is based on sampleRate and channelCount set in SCStreamConfiguration.
+/Applications/Xcode_27.2.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS27.2.sdk/System/Library/Frameworks/ScreenCaptureKit.framework/Headers/SCStream.h:32: SCStreamOutputTypeMicrophone is a microphone audio capture sample buffer. This sample buffer that is wrapping an audio buffer list. The format of the audio buffer is based on the selected microphone capture device's native format.
+/Applications/Xcode_27.2.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS27.2.sdk/System/Library/Frameworks/ScreenCaptureKit.framework/Headers/SCStream.h:34:typedef NS_ENUM(NSInteger, SCStreamOutputType) {
+/Applications/Xcode_27.2.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS27.2.sdk/System/Library/Frameworks/ScreenCaptureKit.framework/Headers/SCStream.h:35:    SCStreamOutputTypeScreen,
+/Applications/Xcode_27.2.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS27.2.sdk/System/Library/Frameworks/ScreenCaptureKit.framework/Headers/SCStream.h:36:    SCStreamOutputTypeAudio API_AVAILABLE(macos(13.0), macCatalyst(18.2), ios(27.0), visionos(27.0), tvos(27.0)),
+/Applications/Xcode_27.2.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS27.2.sdk/System/Library/Frameworks/ScreenCaptureKit.framework/Headers/SCStream.h:37:    SCStreamOutputTypeMicrophone API_AVAILABLE(macos(15.0), macCatalyst(18.2), ios(27.0), visionos(27.0)) API_UNAVAILABLE(tvos)
+/Applications/Xcode_27.2.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS27.2.sdk/System/Library/Frameworks/ScreenCaptureKit.framework/Headers/SCStream.h:473:@protocol SCStreamOutput;
+/Applications/Xcode_27.2.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS27.2.sdk/System/Library/Frameworks/ScreenCaptureKit.framework/Headers/SCStream.h:501: @param output an object that adheres to the SCStreamOutput protocol that will receive the frames and call its delegate frame call back on its sample handler queue
+/Applications/Xcode_27.2.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS27.2.sdk/System/Library/Frameworks/ScreenCaptureKit.framework/Headers/SCStream.h:502: @param type the SCStreamOutput type
+/Applications/Xcode_27.2.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS27.2.sdk/System/Library/Frameworks/ScreenCaptureKit.framework/Headers/SCStream.h:505: @discussion An SCStreamOutput protocol object instance can only be added to a session using -addStreamOutput: Returns a BOOL denoting if the add was successful
+/Applications/Xcode_27.2.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS27.2.sdk/System/Library/Frameworks/ScreenCaptureKit.framework/Headers/SCStream.h:507:- (BOOL)addStreamOutput:(id<SCStreamOutput>)output type:(SCStreamOutputType)type sampleHandlerQueue:(dispatch_queue_t _Nullable)sampleHandlerQueue error:(NSError **)error NS_SWIFT_ASYNC_NAME (addStreamOutput(_:type:sampleHandlerQueue:)) NS_SWIFT_NAME (addStreamOutput(_:type:sampleHandlerQueue:));
+/Applications/Xcode_27.2.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS27.2.sdk/System/Library/Frameworks/ScreenCaptureKit.framework/Headers/SCStream.h:511: @param output an object that adheres to the SCStreamOutput protocol that will received the frames and call its delegate frame call back on its sample handler queue
+/Applications/Xcode_27.2.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS27.2.sdk/System/Library/Frameworks/ScreenCaptureKit.framework/Headers/SCStream.h:512: @param type the SCStreamOutput type
+/Applications/Xcode_27.2.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS27.2.sdk/System/Library/Frameworks/ScreenCaptureKit.framework/Headers/SCStream.h:514: @discussion An SCStreamOutput protocol object instance can only be removed to a session using -addStreamOutput: Returns a BOOL denoting if the remove was successful
+/Applications/Xcode_27.2.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS27.2.sdk/System/Library/Frameworks/ScreenCaptureKit.framework/Headers/SCStream.h:517:- (BOOL)removeStreamOutput:(id<SCStreamOutput>)output type:(SCStreamOutputType)type error:(NSError **)error NS_SWIFT_ASYNC_NAME(removeStreamOutput(_:type:)) NS_SWIFT_NAME(removeStreamOutput(_:type:));
+=== device build (newest Xcode) ===
+** BUILD SUCCEEDED **
+=== simulator build ===
+** TEST BUILD SUCCEEDED **
+=== Speech.swiftinterface ===
+interface: /Applications/Xcode_27.2.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS27.2.sdk/System/Library/Frameworks/Speech.framework/Modules/Speech.swiftmodule/arm64e-apple-ios.swiftinterface
+33:final public class AssetInventory {
+49:    public static func < (a: Speech::AssetInventory.Speech::Status, b: Speech::AssetInventory.Speech::Status) -> Swift::Bool
+50:    public static func == (a: Speech::AssetInventory.Speech::Status, b: Speech::AssetInventory.Speech::Status) -> Swift::Bool
+56:  public static func status(forModules modules: [any Speech::SpeechModule]) async -> Speech::AssetInventory.Speech::Status
+63:  static var supportedLocales: [Foundation::Locale] { get async }
+152:  public static var supportedLocales: [Foundation::Locale] {
+228:final public actor SpeechAnalyzer : Swift::Sendable {
+229:  public convenience init(modules: [any Speech::SpeechModule], options: Speech::SpeechAnalyzer.Speech::Options? = nil)
+230:  public convenience init<InputSequence>(inputSequence: InputSequence, modules: [any Speech::SpeechModule], options: Speech::SpeechAnalyzer.Speech::Options? = nil, analysisContext: Speech::AnalysisContext = .init(), volatileRangeChangedHandler: sending ((_ range: CoreMedia::CMTimeRange, _ changedStart: Swift::Bool, _ changedEnd: Swift::Bool) -> Swift::Void)? = nil) where InputSequence : Swift::Sendable, InputSequence : _Concurrency::AsyncSequence, InputSequence.Element == Speech::AnalyzerInput
+267:final public class SpeechDetector : Speech::SpeechModule {
+268:  public init(detectionOptions: Speech::SpeechDetector.Speech::DetectionOptions, reportResults: Swift::Bool)
+277:    public typealias AllCases = [Speech::SpeechDetector.Speech::SensitivityLevel]
+281:    nonisolated public static var allCases: [Speech::SpeechDetector.Speech::SensitivityLevel] {
+289:    public let sensitivityLevel: Speech::SpeechDetector.Speech::SensitivityLevel
+290:    public init(sensitivityLevel: Speech::SpeechDetector.Speech::SensitivityLevel)
+291:    public static func == (a: Speech::SpeechDetector.Speech::DetectionOptions, b: Speech::SpeechDetector.Speech::DetectionOptions) -> Swift::Bool
+297:  final public var results: some Swift::Sendable & _Concurrency::AsyncSequence<Speech::SpeechDetector.Speech::Result, any Swift::Error> {
+339:extension Speech::SpeechAnalyzer {
+340:  public convenience init(inputAudioFile: AVFAudio::AVAudioFile, modules: [any Speech::SpeechModule], options: Speech::SpeechAnalyzer.Speech::Options? = nil, analysisContext: Speech::AnalysisContext = .init(), finishAfterFile: Swift::Bool = false, volatileRangeChangedHandler: sending ((_ range: CoreMedia::CMTimeRange, _ changedStart: Swift::Bool, _ changedEnd: Swift::Bool) -> Swift::Void)? = nil) async throws
+346:final public class SpeechTranscriber : Speech::SpeechModule, Speech::LocaleDependentSpeechModule {
+347:  convenience public init(locale: Foundation::Locale, preset: Speech::SpeechTranscriber.Speech::Preset)
+348:  convenience public init(locale: Foundation::Locale, transcriptionOptions: Swift::Set<Speech::SpeechTranscriber.Speech::TranscriptionOption>, reportingOptions: Swift::Set<Speech::SpeechTranscriber.Speech::ReportingOption>, attributeOptions: Swift::Set<Speech::SpeechTranscriber.Speech::ResultAttributeOption>)
+350:    public static let transcription: Speech::SpeechTranscriber.Speech::Preset
+351:    public static let transcriptionWithAlternatives: Speech::SpeechTranscriber.Speech::Preset
+352:    public static let timeIndexedTranscriptionWithAlternatives: Speech::SpeechTranscriber.Speech::Preset
+353:    public static let progressiveTranscription: Speech::SpeechTranscriber.Speech::Preset
+354:    public static let timeIndexedProgressiveTranscription: Speech::SpeechTranscriber.Speech::Preset
+355:    public init(transcriptionOptions: Swift::Set<Speech::SpeechTranscriber.Speech::TranscriptionOption>, reportingOptions: Swift::Set<Speech::SpeechTranscriber.Speech::ReportingOption>, attributeOptions: Swift::Set<Speech::SpeechTranscriber.Speech::ResultAttributeOption>)
+356:    public var transcriptionOptions: Swift::Set<Speech::SpeechTranscriber.Speech::TranscriptionOption>
+357:    public var reportingOptions: Swift::Set<Speech::SpeechTranscriber.Speech::ReportingOption>
+=== Translation.swiftinterface ===
+interface: /Applications/Xcode_27.2.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS27.2.sdk/System/Library/Frameworks/Translation.framework/Modules/Translation.swiftmodule/arm64e-apple-ios.swiftinterface
+32:  public func status(from source: Foundation::Locale.Foundation::Language, to target: Foundation::Locale.Foundation::Language?) async -> Translation::LanguageAvailability.Translation::Status
+124:    public init(sourceText: Swift::String, clientIdentifier: Swift::String? = nil)
+126:    public init(sourceText: Foundation::AttributedString, clientIdentifier: Swift::String? = nil)
+138:    public init(sourceLanguage: Foundation::Locale.Foundation::Language, targetLanguage: Foundation::Locale.Foundation::Language, sourceText: Swift::String, targetText: Swift::String, clientIdentifier: Swift::String? = nil)
+140:    public init(sourceLanguage: Foundation::Locale.Foundation::Language, targetLanguage: Foundation::Locale.Foundation::Language, sourceAttributedText: Foundation::AttributedString, targetAttributedText: Foundation::AttributedString, clientIdentifier: Swift::String? = nil)
+164:  public struct Configuration : Swift::Equatable {
+165:    public var source: Foundation::Locale.Foundation::Language?
+173:    public init(source: Foundation::Locale.Foundation::Language? = nil, target: Foundation::Locale.Foundation::Language? = nil)
+175:    public init(source: Foundation::Locale.Foundation::Language? = nil, target: Foundation::Locale.Foundation::Language? = nil, preferredStrategy: Translation::TranslationSession.Translation::Strategy)
+187:  convenience public init(installedSource source: Foundation::Locale.Foundation::Language, target: Foundation::Locale.Foundation::Language?)
+189:  convenience public init(installedSource source: Foundation::Locale.Foundation::Language, target: Foundation::Locale.Foundation::Language?, preferredStrategy: Translation::TranslationSession.Translation::Strategy)
+=== FoundationModels ===
+FoundationModels.tbd
+Modules
+interface: /Applications/Xcode_27.2.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS27.2.sdk/System/Library/Frameworks/FoundationModels.framework/Modules/FoundationModels.swiftmodule/arm64e-apple-ios.swiftinterface
+19:extension FoundationModels::LanguageModelSession.FoundationModels::GenerationError.FoundationModels::Refusal {
+24:  nonisolated(nonsending) public var explanation: FoundationModels::LanguageModelSession.FoundationModels::Response<Swift::String> {
+31:  public var explanationStream: FoundationModels::LanguageModelSession.FoundationModels::ResponseStream<Swift::String> {
+38:extension FoundationModels::LanguageModelSession {
+39:  @_disfavoredOverload convenience public init(model: FoundationModels::SystemLanguageModel = .default, tools: [any FoundationModels::Tool] = [], instructions: Swift::String? = nil)
+40:  convenience public init(model: FoundationModels::SystemLanguageModel = .default, tools: [any FoundationModels::Tool] = [], @FoundationModels::InstructionsBuilder instructions: () throws -> FoundationModels::Instructions) rethrows
+41:  convenience public init(model: FoundationModels::SystemLanguageModel = .default, tools: [any FoundationModels::Tool] = [], instructions: FoundationModels::Instructions? = nil)
+42:  convenience public init(model: FoundationModels::SystemLanguageModel = .default, tools: [any FoundationModels::Tool] = [], transcript: FoundationModels::Transcript)
+52:  final public var availability: FoundationModels::PrivateCloudComputeLanguageModel.FoundationModels::Availability {
+115:    nonisolated(nonsending) public func respond(to request: FoundationModels::LanguageModelExecutorGenerationRequest, model: FoundationModels::PrivateCloudComputeLanguageModel, streamingInto channel: FoundationModels::LanguageModelExecutorGenerationChannel) async throws
+150:  nonisolated(nonsending) final public func supportsLocale(_ locale: Foundation::Locale = Locale.current) async throws -> Swift::Bool
+261:final public class SystemLanguageModel : Swift::Sendable {
+267:extension FoundationModels::SystemLanguageModel {
+268:  final public var availability: FoundationModels::SystemLanguageModel.FoundationModels::Availability {
+278:extension FoundationModels::SystemLanguageModel {
+283:    public static let general: FoundationModels::SystemLanguageModel.FoundationModels::UseCase
+284:    public static let contentTagging: FoundationModels::SystemLanguageModel.FoundationModels::UseCase
+285:    public static func == (a: FoundationModels::SystemLanguageModel.FoundationModels::UseCase, b: FoundationModels::SystemLanguageModel.FoundationModels::UseCase) -> Swift::Bool
+291:extension FoundationModels::SystemLanguageModel : nonisolated Observation::Observable {
+296:extension FoundationModels::SystemLanguageModel : FoundationModels::LanguageModel {
