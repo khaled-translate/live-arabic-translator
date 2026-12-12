@@ -91,6 +91,10 @@ final class SessionViewModel: ObservableObject {
                 try? await Task.sleep(nanoseconds: 120_000_000)
                 guard let self else { return }
                 let samples = reader.readNew()
+                if let note = reader.lastResync {
+                    reader.clearResyncNote()
+                    await MainActor.run { self.log("ring reader resynced: \(note)") }
+                }
                 if !samples.isEmpty {
                     let frame = AudioFrame(sampleRate: AudioRing.sampleRate, samples: samples)
                     await MainActor.run { self.ingestRing(frame) }
@@ -113,7 +117,8 @@ final class SessionViewModel: ObservableObject {
             }
             if pip.isActive { pip.show("وصل الصوت. عم يسمع…") }
         }
-        if !transcriber.append(frame), framesReceived % 25 == 1 {
+        let accepted = transcriber.append(frame)
+        if !accepted, framesReceived % 25 == 1 {
             log("speech: the recogniser refused a ring frame (frames read \(framesReceived))")
         }
     }
@@ -485,7 +490,9 @@ final class SessionViewModel: ObservableObject {
         } else {
             attached = "extension never wrote"
         }
-        let position = ringReader == nil ? "not reading" : "reading from \(reader.readPosition)"
+        let position = ringReader == nil
+            ? "not reading"
+            : "header write \(reader.write), header read \(reader.headerRead), our read \(reader.readPosition)"
         return "ring: \(bytes) bytes, buffers \(reader.buffers) (app audio \(reader.appBuffers)), frames \(reader.frames), errno \(reader.lastErrno), \(position), \(attached)"
     }
 
@@ -515,6 +522,7 @@ final class SessionViewModel: ObservableObject {
                 self.updateAudioNotice()
                 self.checkRingAttachment()
                 self.copySharedLogToDocuments()
+                self.surfaceExtensionLog()
                 if self.audioSource == .screen { self.screenCaptureLine = self.screenAudio.stateLine }
                 self.pip.keepAlive()
                 self.statsTick += 1
@@ -825,6 +833,27 @@ final class SessionViewModel: ObservableObject {
 
     /// The extension writes only into the group container, so copy that file into Documents
     /// whenever it has grown.
+    /// The extension's lines belong on screen too. He should not have to hand us a file to show
+    /// what the other process said.
+    private var shownExtensionLines: [String] = []
+
+    private func surfaceExtensionLog() {
+        guard let container = AudioRing.containerURL() else { return }
+        let url = container.appendingPathComponent("lat-log.txt")
+        guard let data = try? Data(contentsOf: url), let text = String(data: data, encoding: .utf8) else { return }
+        let extLines = text.split(separator: "\n").filter { $0.contains(" ext: ") }.suffix(40).map(String.init)
+        let fresh = extLines.filter { !shownExtensionLines.contains($0) }
+        guard !fresh.isEmpty else { return }
+        shownExtensionLines = Array(extLines)
+        for line in fresh.suffix(8) {
+            guard let range = line.range(of: " ext: ") else { continue }
+            statusLines.append("EXT " + String(line[range.upperBound...]))
+        }
+        if statusLines.count > 40 {
+            statusLines.removeFirst(statusLines.count - 40)
+        }
+    }
+
     private func copySharedLogToDocuments() {
         guard let container = AudioRing.containerURL(),
               let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else { return }

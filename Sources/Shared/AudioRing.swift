@@ -227,14 +227,22 @@ public final class AudioRingReader {
     public func readNew() -> [Float] {
         if !started {
             started = true
-            let oldest = write > UInt64(AudioRing.capacityFrames) ? write - UInt64(AudioRing.capacityFrames) : 0
-            read = oldest
+            read = write
         }
-        let available = RingCursor.available(write: write, read: read, capacity: AudioRing.capacityFrames)
+        let w = write
+        // The extension resets the ring every time a broadcast starts, so its write offset can go
+        // backwards under a reader that is still holding a cursor from the previous broadcast.
+        // Without this the reader sits ahead of the writer forever and returns nothing - the exact
+        // frozen "reading from ..." the field log showed.
+        if read > w {
+            read = w
+            lastResync = "writer restarted, reader moved to \(w)"
+        } else if w - read > UInt64(AudioRing.capacityFrames) {
+            read = w - UInt64(AudioRing.capacityFrames)
+            lastResync = "reader was more than a ring behind, moved to \(read)"
+        }
+        let available = RingCursor.available(write: w, read: read, capacity: AudioRing.capacityFrames)
         guard available.count > 0 else { return [] }
-        if available.skipped > 0 {
-            read = write - UInt64(available.count)
-        }
         var output = [Float](repeating: 0, count: available.count)
         var written = 0
         for segment in RingCursor.segments(start: read, count: available.count, capacity: AudioRing.capacityFrames) {
@@ -248,6 +256,16 @@ public final class AudioRingReader {
         pointer.storeBytes(of: read.littleEndian, toByteOffset: AudioRing.Slot.read, as: UInt64.self)
         return output
     }
+
+    /// The read offset the header holds, as opposed to this reader's own cursor.
+    public var headerRead: UInt64 {
+        UInt64(littleEndian: pointer.load(fromByteOffset: AudioRing.Slot.read, as: UInt64.self))
+    }
+
+    /// Set once if the reader had to move itself to stay in step with the writer.
+    public private(set) var lastResync: String?
+
+    public func clearResyncNote() { lastResync = nil }
 
     deinit {
         munmap(pointer, AudioRing.fileSize)
