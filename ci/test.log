@@ -1,0 +1,692 @@
+Command line invocation:
+    /Applications/Xcode_26.6.app/Contents/Developer/usr/bin/xcodebuild test-without-building -project LiveArabicTranslator.xcodeproj -scheme LiveArabicTranslator -destination "platform=iOS Simulator,id=3A3833F0-9ECC-41F1-AACC-C86662581AFB" -derivedDataPath build
+
+Resolve Package Graph
+
+
+Resolved source packages:
+  argmax-oss-swift: https://github.com/argmaxinc/WhisperKit @ 1.1.1
+  swift-argument-parser: https://github.com/apple/swift-argument-parser.git @ 1.8.2
+
+--- xcodebuild: WARNING: Using the first of multiple matching destinations:
+{ platform:iOS Simulator, arch:arm64, id:3A3833F0-9ECC-41F1-AACC-C86662581AFB, OS:26.2, name:iPhone 17 Pro }
+{ platform:iOS Simulator, arch:x86_64, id:3A3833F0-9ECC-41F1-AACC-C86662581AFB, OS:26.2, name:iPhone 17 Pro }
+2026-12-12 13:32:50.541759+0000 LiveArabicTranslator[14323:51779] [Invalid Configuration] Picker: the selection "en" is invalid and does not have an associated tag, this will give undefined results.
+2026-12-12 13:32:50.543753+0000 LiveArabicTranslator[14323:51779] [Invalid Configuration] Picker: the selection "en" is invalid and does not have an associated tag, this will give undefined results.
+2026-12-12 13:32:50.742686+0000 LiveArabicTranslator[14323:51779] [Invalid Configuration] Picker: the selection "en" is invalid and does not have an associated tag, this will give undefined results.
+2026-12-12 13:32:50.743329+0000 LiveArabicTranslator[14323:51779] [Invalid Configuration] Picker: the selection "en" is invalid and does not have an associated tag, this will give undefined results.
+2026-12-12 13:32:50.759254+0000 LiveArabicTranslator[14323:51779] [unspecified] container_create_or_lookup_app_group_path_by_app_group_identifier: client is not entitled
+2026-12-12 13:32:51.238371+0000 LiveArabicTranslator[14323:52170] [TextAPI] Delegate says translation isn't supported on the current device, showing error to the user
+2026-12-12 13:32:51.239327+0000 LiveArabicTranslator[14323:52170] [TextAPI] Preflight checks showed translation isn't supported on the current device, but can't show error to user, so reporting unsupported pairing
+2026-12-12 13:32:51.239439+0000 LiveArabicTranslator[14323:52170] [TextAPI] Translation isn't supported on the current device and the user was informed, returning error to the client: Error Domain=TranslationErrorDomain Code=11 "(null)" UserInfo={sourceLocale=<_NSSwiftLocale: 0x6000002b0300>, targetLocale=<_NSSwiftLocale: 0x6000002b0320>}
+2026-12-12 13:32:51.244810+0000 LiveArabicTranslator[14323:52173] [TextAPI] Delegate says translation isn't supported on the current device, showing error to the user
+2026-12-12 13:32:51.245033+0000 LiveArabicTranslator[14323:52173] [TextAPI] Preflight checks showed translation isn't supported on the current device, but can't show error to user, so reporting unsupported pairing
+2026-12-12 13:32:51.280748+0000 LiveArabicTranslator[14323:52173] [TextAPI] Translation isn't supported on the current device and the user was informed, returning error to the client: Error Domain=TranslationErrorDomain Code=11 "(null)" UserInfo={sourceLocale=<_NSSwiftLocale: 0x6000002b1180>, targetLocale=<_NSSwiftLocale: 0x6000002b0320>}
+2026-12-12 13:32:51.292145+0000 LiveArabicTranslator[14323:52173] No Assistant asset for language es-US
+2026-12-12 13:32:51.296771+0000 LiveArabicTranslator[14323:52172] [TextAPI] Delegate says translation isn't supported on the current device, showing error to the user
+2026-12-12 13:32:51.296944+0000 LiveArabicTranslator[14323:52172] [TextAPI] Preflight checks showed translation isn't supported on the current device, but can't show error to user, so reporting unsupported pairing
+2026-12-12 13:32:51.297013+0000 LiveArabicTranslator[14323:52172] [TextAPI] Translation isn't supported on the current device and the user was informed, returning error to the client: Error Domain=TranslationErrorDomain Code=11 "(null)" UserInfo={sourceLocale=<_NSSwiftLocale: 0x6000002ad920>, targetLocale=<_NSSwiftLocale: 0x6000002b0320>}
+2026-12-12 13:32:51.304730+0000 LiveArabicTranslator[14323:52172] No Assistant asset for language fr-FR
+2026-12-12 13:32:51.310153+0000 LiveArabicTranslator[14323:52172] [TextAPI] Delegate says translation isn't supported on the current device, showing error to the user
+2026-12-12 13:32:51.361576+0000 LiveArabicTranslator[14323:52172] [TextAPI] Preflight checks showed translation isn't supported on the current device, but can't show error to user, so reporting unsupported pairing
+2026-12-12 13:32:51.361695+0000 LiveArabicTranslator[14323:52172] [TextAPI] Translation isn't supported on the current device and the user was informed, returning error to the client: Error Domain=TranslationErrorDomain Code=11 "(null)" UserInfo={sourceLocale=<_NSSwiftLocale: 0x6000002ced40>, targetLocale=<_NSSwiftLocale: 0x6000002b0320>}
+2026-12-12 13:32:51.370789+0000 LiveArabicTranslator[14323:52172] No Assistant asset for language de-DE
+2026-12-12 13:32:51.377064+0000 LiveArabicTranslator[14323:52171] [TextAPI] Delegate says translation isn't supported on the current device, showing error to the user
+2026-12-12 13:32:51.377348+0000 LiveArabicTranslator[14323:52171] [TextAPI] Preflight checks showed translation isn't supported on the current device, but can't show error to user, so reporting unsupported pairing
+2026-12-12 13:32:51.377450+0000 LiveArabicTranslator[14323:52171] [TextAPI] Translation isn't supported on the current device and the user was informed, returning error to the client: Error Domain=TranslationErrorDomain Code=11 "(null)" UserInfo={sourceLocale=<_NSSwiftLocale: 0x6000002d4a60>, targetLocale=<_NSSwiftLocale: 0x6000002b0320>}
+2026-12-12 13:32:51.387468+0000 LiveArabicTranslator[14323:52171] No Assistant asset for language it-IT
+2026-12-12 13:32:51.391091+0000 LiveArabicTranslator[14323:52172] [TextAPI] Delegate says translation isn't supported on the current device, showing error to the user
+2026-12-12 13:32:51.391285+0000 LiveArabicTranslator[14323:52172] [TextAPI] Preflight checks showed translation isn't supported on the current device, but can't show error to user, so reporting unsupported pairing
+2026-12-12 13:32:51.391419+0000 LiveArabicTranslator[14323:52172] [TextAPI] Translation isn't supported on the current device and the user was informed, returning error to the client: Error Domain=TranslationErrorDomain Code=11 "(null)" UserInfo={sourceLocale=<_NSSwiftLocale: 0x6000002e8680>, targetLocale=<_NSSwiftLocale: 0x6000002b0320>}
+2026-12-12 13:32:51.404213+0000 LiveArabicTranslator[14323:52172] No Assistant asset for language pt-BR
+2026-12-12 13:32:51.411379+0000 LiveArabicTranslator[14323:52172] [TextAPI] Delegate says translation isn't supported on the current device, showing error to the user
+2026-12-12 13:32:51.461869+0000 LiveArabicTranslator[14323:52172] [TextAPI] Preflight checks showed translation isn't supported on the current device, but can't show error to user, so reporting unsupported pairing
+2026-12-12 13:32:51.462032+0000 LiveArabicTranslator[14323:52172] [TextAPI] Translation isn't supported on the current device and the user was informed, returning error to the client: Error Domain=TranslationErrorDomain Code=11 "(null)" UserInfo={sourceLocale=<_NSSwiftLocale: 0x6000002e78a0>, targetLocale=<_NSSwiftLocale: 0x6000002b0320>}
+2026-12-12 13:32:51.469799+0000 LiveArabicTranslator[14323:52172] No Assistant asset for language nl-NL
+2026-12-12 13:32:51.474237+0000 LiveArabicTranslator[14323:52171] [TextAPI] Delegate says translation isn't supported on the current device, showing error to the user
+2026-12-12 13:32:51.474369+0000 LiveArabicTranslator[14323:52171] [TextAPI] Preflight checks showed translation isn't supported on the current device, but can't show error to user, so reporting unsupported pairing
+2026-12-12 13:32:51.474504+0000 LiveArabicTranslator[14323:52171] [TextAPI] Translation isn't supported on the current device and the user was informed, returning error to the client: Error Domain=TranslationErrorDomain Code=11 "(null)" UserInfo={sourceLocale=<_NSSwiftLocale: 0x60000031fce0>, targetLocale=<_NSSwiftLocale: 0x6000002b0320>}
+2026-12-12 13:32:51.482952+0000 LiveArabicTranslator[14323:52171] No Assistant asset for language tr-TR
+2026-12-12 13:32:51.486336+0000 LiveArabicTranslator[14323:52179] [TextAPI] Delegate says translation isn't supported on the current device, showing error to the user
+2026-12-12 13:32:51.518660+0000 LiveArabicTranslator[14323:52179] [TextAPI] Preflight checks showed translation isn't supported on the current device, but can't show error to user, so reporting unsupported pairing
+2026-12-12 13:32:51.518840+0000 LiveArabicTranslator[14323:52179] [TextAPI] Translation isn't supported on the current device and the user was informed, returning error to the client: Error Domain=TranslationErrorDomain Code=11 "(null)" UserInfo={sourceLocale=<_NSSwiftLocale: 0x600000325180>, targetLocale=<_NSSwiftLocale: 0x6000002b0320>}
+2026-12-12 13:32:51.528225+0000 LiveArabicTranslator[14323:52170] No Assistant asset for language ru-RU
+2026-12-12 13:32:51.533594+0000 LiveArabicTranslator[14323:52171] [TextAPI] Delegate says translation isn't supported on the current device, showing error to the user
+2026-12-12 13:32:51.533698+0000 LiveArabicTranslator[14323:52171] [TextAPI] Preflight checks showed translation isn't supported on the current device, but can't show error to user, so reporting unsupported pairing
+2026-12-12 13:32:51.537403+0000 LiveArabicTranslator[14323:52171] [TextAPI] Translation isn't supported on the current device and the user was informed, returning error to the client: Error Domain=TranslationErrorDomain Code=11 "(null)" UserInfo={sourceLocale=<_NSSwiftLocale: 0x600000328920>, targetLocale=<_NSSwiftLocale: 0x6000002b0320>}
+2026-12-12 13:32:51.549314+0000 LiveArabicTranslator[14323:52179] No Assistant asset for language uk-UA
+2026-12-12 13:32:51.558172+0000 LiveArabicTranslator[14323:52173] [TextAPI] Delegate says translation isn't supported on the current device, showing error to the user
+2026-12-12 13:32:51.558403+0000 LiveArabicTranslator[14323:52173] [TextAPI] Preflight checks showed translation isn't supported on the current device, but can't show error to user, so reporting unsupported pairing
+2026-12-12 13:32:51.558605+0000 LiveArabicTranslator[14323:52173] [TextAPI] Translation isn't supported on the current device and the user was informed, returning error to the client: Error Domain=TranslationErrorDomain Code=11 "(null)" UserInfo={sourceLocale=<_NSSwiftLocale: 0x600000377fc0>, targetLocale=<_NSSwiftLocale: 0x6000002b0320>}
+2026-12-12 13:32:51.572787+0000 LiveArabicTranslator[14323:52173] No Assistant asset for language pl-PL
+2026-12-12 13:32:51.578295+0000 LiveArabicTranslator[14323:52170] [TextAPI] Delegate says translation isn't supported on the current device, showing error to the user
+2026-12-12 13:32:51.578369+0000 LiveArabicTranslator[14323:52170] [TextAPI] Preflight checks showed translation isn't supported on the current device, but can't show error to user, so reporting unsupported pairing
+2026-12-12 13:32:51.578432+0000 LiveArabicTranslator[14323:52170] [TextAPI] Translation isn't supported on the current device and the user was informed, returning error to the client: Error Domain=TranslationErrorDomain Code=11 "(null)" UserInfo={sourceLocale=<_NSSwiftLocale: 0x60000038efc0>, targetLocale=<_NSSwiftLocale: 0x6000002b0320>}
+2026-12-12 13:32:51.585241+0000 LiveArabicTranslator[14323:52170] No Assistant asset for language hi-IN
+2026-12-12 13:32:51.589179+0000 LiveArabicTranslator[14323:52179] [TextAPI] Delegate says translation isn't supported on the current device, showing error to the user
+2026-12-12 13:32:51.630730+0000 LiveArabicTranslator[14323:52179] [TextAPI] Preflight checks showed translation isn't supported on the current device, but can't show error to user, so reporting unsupported pairing
+2026-12-12 13:32:51.630893+0000 LiveArabicTranslator[14323:52179] [TextAPI] Translation isn't supported on the current device and the user was informed, returning error to the client: Error Domain=TranslationErrorDomain Code=11 "(null)" UserInfo={sourceLocale=<_NSSwiftLocale: 0x6000003e5440>, targetLocale=<_NSSwiftLocale: 0x6000002b0320>}
+2026-12-12 13:32:51.645864+0000 LiveArabicTranslator[14323:52179] No Assistant asset for language id-ID
+2026-12-12 13:32:51.655355+0000 LiveArabicTranslator[14323:52179] [TextAPI] Delegate says translation isn't supported on the current device, showing error to the user
+2026-12-12 13:32:51.655788+0000 LiveArabicTranslator[14323:52179] [TextAPI] Preflight checks showed translation isn't supported on the current device, but can't show error to user, so reporting unsupported pairing
+2026-12-12 13:32:51.670532+0000 LiveArabicTranslator[14323:52179] [TextAPI] Translation isn't supported on the current device and the user was informed, returning error to the client: Error Domain=TranslationErrorDomain Code=11 "(null)" UserInfo={sourceLocale=<_NSSwiftLocale: 0x60000041ce40>, targetLocale=<_NSSwiftLocale: 0x6000002b0320>}
+2026-12-12 13:32:51.690519+0000 LiveArabicTranslator[14323:52179] No Assistant asset for language ja-JP
+2026-12-12 13:32:51.707098+0000 LiveArabicTranslator[14323:52173] [TextAPI] Delegate says translation isn't supported on the current device, showing error to the user
+2026-12-12 13:32:51.707496+0000 LiveArabicTranslator[14323:52173] [TextAPI] Preflight checks showed translation isn't supported on the current device, but can't show error to user, so reporting unsupported pairing
+2026-12-12 13:32:51.708389+0000 LiveArabicTranslator[14323:52173] [TextAPI] Translation isn't supported on the current device and the user was informed, returning error to the client: Error Domain=TranslationErrorDomain Code=11 "(null)" UserInfo={sourceLocale=<_NSSwiftLocale: 0x600000481920>, targetLocale=<_NSSwiftLocale: 0x6000002b0320>}
+2026-12-12 13:32:51.782627+0000 LiveArabicTranslator[14323:52179] No Assistant asset for language ko-KR
+2026-12-12 13:32:51.789733+0000 LiveArabicTranslator[14323:52179] [TextAPI] Delegate says translation isn't supported on the current device, showing error to the user
+2026-12-12 13:32:51.789848+0000 LiveArabicTranslator[14323:52179] [TextAPI] Preflight checks showed translation isn't supported on the current device, but can't show error to user, so reporting unsupported pairing
+2026-12-12 13:32:51.789915+0000 LiveArabicTranslator[14323:52179] [TextAPI] Translation isn't supported on the current device and the user was informed, returning error to the client: Error Domain=TranslationErrorDomain Code=11 "(null)" UserInfo={sourceLocale=<_NSSwiftLocale: 0x6000005685c0>, targetLocale=<_NSSwiftLocale: 0x6000002b0320>}
+2026-12-12 13:32:51.800428+0000 LiveArabicTranslator[14323:52179] No Assistant asset for language zh-CN
+2026-12-12 13:32:51.804008+0000 LiveArabicTranslator[14323:52170] [TextAPI] Delegate says translation isn't supported on the current device, showing error to the user
+2026-12-12 13:32:51.804146+0000 LiveArabicTranslator[14323:52170] [TextAPI] Preflight checks showed translation isn't supported on the current device, but can't show error to user, so reporting unsupported pairing
+2026-12-12 13:32:51.804308+0000 LiveArabicTranslator[14323:52170] [TextAPI] Translation isn't supported on the current device and the user was informed, returning error to the client: Error Domain=TranslationErrorDomain Code=11 "(null)" UserInfo={sourceLocale=<_NSSwiftLocale: 0x6000005a6760>, targetLocale=<_NSSwiftLocale: 0x6000002b0320>}
+2026-12-12 13:32:51.810711+0000 LiveArabicTranslator[14323:52170] No Assistant asset for language th-TH
+2026-12-12 13:32:51.813280+0000 LiveArabicTranslator[14323:52170] [TextAPI] Delegate says translation isn't supported on the current device, showing error to the user
+2026-12-12 13:32:51.813447+0000 LiveArabicTranslator[14323:52170] [TextAPI] Preflight checks showed translation isn't supported on the current device, but can't show error to user, so reporting unsupported pairing
+2026-12-12 13:32:51.813570+0000 LiveArabicTranslator[14323:52170] [TextAPI] Translation isn't supported on the current device and the user was informed, returning error to the client: Error Domain=TranslationErrorDomain Code=11 "(null)" UserInfo={sourceLocale=<_NSSwiftLocale: 0x600000482900>, targetLocale=<_NSSwiftLocale: 0x6000002b0320>}
+2026-12-12 13:32:51.820230+0000 LiveArabicTranslator[14323:52170] No Assistant asset for language vi-VN
+2026-12-12 13:32:51.844198+0000 LiveArabicTranslator[14323:51779] [Invalid Configuration] Picker: the selection "en" is invalid and does not have an associated tag, this will give undefined results.
+2026-12-12 13:32:51.845957+0000 LiveArabicTranslator[14323:51779] [Invalid Configuration] Picker: the selection "en" is invalid and does not have an associated tag, this will give undefined results.
+2026-12-12 13:32:51.872612+0000 LiveArabicTranslator[14323:51779] [Invalid Configuration] Picker: the selection "en" is invalid and does not have an associated tag, this will give undefined results.
+2026-12-12 13:32:51.875118+0000 LiveArabicTranslator[14323:51779] [Invalid Configuration] Picker: the selection "en" is invalid and does not have an associated tag, this will give undefined results.
+Test Suite 'All tests' started at 2026-12-12 13:32:51.889.
+Test Suite 'AppTests.xctest' started at 2026-12-12 13:32:51.889.
+Test Suite 'AudioFrameTests' started at 2026-12-12 13:32:51.889.
+Test Case '-[AppTests.AudioFrameTests testEmptyFrameIsRejected]' started.
+Test Case '-[AppTests.AudioFrameTests testEmptyFrameIsRejected]' passed (0.002 seconds).
+Test Case '-[AppTests.AudioFrameTests testGarbageIsDropped]' started.
+Test Case '-[AppTests.AudioFrameTests testGarbageIsDropped]' passed (0.001 seconds).
+Test Case '-[AppTests.AudioFrameTests testPartialDataWaitsForTheRest]' started.
+Test Case '-[AppTests.AudioFrameTests testPartialDataWaitsForTheRest]' passed (0.001 seconds).
+Test Case '-[AppTests.AudioFrameTests testRoundTrip]' started.
+Test Case '-[AppTests.AudioFrameTests testRoundTrip]' passed (0.001 seconds).
+Test Case '-[AppTests.AudioFrameTests testTwoFramesInOneChunk]' started.
+Test Case '-[AppTests.AudioFrameTests testTwoFramesInOneChunk]' passed (0.001 seconds).
+Test Suite 'AudioFrameTests' passed at 2026-12-12 13:32:51.931.
+	 Executed 5 tests, with 0 failures (0 unexpected) in 0.005 (0.042) seconds
+Test Suite 'AudioRingTests' started at 2026-12-12 13:32:51.932.
+Test Case '-[AppTests.AudioRingTests testASingleSegmentWhenItDoesNotWrap]' started.
+Test Case '-[AppTests.AudioRingTests testASingleSegmentWhenItDoesNotWrap]' passed (0.001 seconds).
+Test Case '-[AppTests.AudioRingTests testLappedReaderLosesTheOldestAudio]' started.
+Test Case '-[AppTests.AudioRingTests testLappedReaderLosesTheOldestAudio]' passed (0.001 seconds).
+Test Case '-[AppTests.AudioRingTests testNothingToReadWhenCaughtUp]' started.
+Test Case '-[AppTests.AudioRingTests testNothingToReadWhenCaughtUp]' passed (0.001 seconds).
+Test Case '-[AppTests.AudioRingTests testOneMinuteOfAudioFitsTheRing]' started.
+Test Case '-[AppTests.AudioRingTests testOneMinuteOfAudioFitsTheRing]' passed (0.001 seconds).
+Test Case '-[AppTests.AudioRingTests testReadsWhatWasWritten]' started.
+Test Case '-[AppTests.AudioRingTests testReadsWhatWasWritten]' passed (0.001 seconds).
+Test Case '-[AppTests.AudioRingTests testSegmentsCoverTheWholeBufferInOrder]' started.
+Test Case '-[AppTests.AudioRingTests testSegmentsCoverTheWholeBufferInOrder]' passed (0.001 seconds).
+Test Case '-[AppTests.AudioRingTests testTwoSegmentsAcrossTheEnd]' started.
+Test Case '-[AppTests.AudioRingTests testTwoSegmentsAcrossTheEnd]' passed (0.001 seconds).
+Test Suite 'AudioRingTests' passed at 2026-12-12 13:32:52.442.
+	 Executed 7 tests, with 0 failures (0 unexpected) in 0.006 (0.510) seconds
+Test Suite 'AudioSocketTests' started at 2026-12-12 13:32:52.442.
+Test Case '-[AppTests.AudioSocketTests testReopeningOnEveryForegroundEventKeepsThePortWorking]' started.
+2026-12-12 13:32:52.451486+0000 LiveArabicTranslator[14323:52170] [] nw_listener_socket_inbox_create_socket setsockopt SO_NECP_LISTENUUID failed [2: No such file or directory]
+2026-12-12 13:32:53.592829+0000 LiveArabicTranslator[14323:52179] [TextAPI] Delegate says translation isn't supported on the current device, showing error to the user
+2026-12-12 13:32:53.593048+0000 LiveArabicTranslator[14323:52179] [TextAPI] Preflight checks showed translation isn't supported on the current device, but can't show error to user, so reporting unsupported pairing
+2026-12-12 13:32:53.593184+0000 LiveArabicTranslator[14323:52179] [TextAPI] Translation isn't supported on the current device and the user was informed, returning error to the client: Error Domain=TranslationErrorDomain Code=11 "(null)" UserInfo={sourceLocale=<_NSSwiftLocale: 0x6000002323e0>, targetLocale=<_NSSwiftLocale: 0x6000002b0320>}
+2026-12-12 13:32:53.606073+0000 LiveArabicTranslator[14323:52172] [] nw_listener_socket_inbox_create_socket setsockopt SO_NECP_LISTENUUID failed [2: No such file or directory]
+2026-12-12 13:32:53.922063+0000 LiveArabicTranslator[14323:51779] [plugin] AddInstanceForFactory: No factory registered for id <CFUUID 0x6000005d40c0> F8BB1C28-BAE8-11D6-9C31-00039315CD46
+2026-12-12 13:32:54.023561+0000 LiveArabicTranslator[14323:51779] [unspecified] container_create_or_lookup_app_group_path_by_app_group_identifier: client is not entitled
+2026-12-12 13:32:54.024919+0000 LiveArabicTranslator[14323:51779] [unspecified] container_create_or_lookup_app_group_path_by_app_group_identifier: client is not entitled
+2026-12-12 13:32:54.025556+0000 LiveArabicTranslator[14323:51779] [unspecified] container_create_or_lookup_app_group_path_by_app_group_identifier: client is not entitled
+2026-12-12 13:32:54.025936+0000 LiveArabicTranslator[14323:51779] [unspecified] container_create_or_lookup_app_group_path_by_app_group_identifier: client is not entitled
+2026-12-12 13:32:54.026589+0000 LiveArabicTranslator[14323:51779] [unspecified] container_create_or_lookup_app_group_path_by_app_group_identifier: client is not entitled
+2026-12-12 13:32:54.058487+0000 LiveArabicTranslator[14323:51779] [unspecified] container_create_or_lookup_app_group_path_by_app_group_identifier: client is not entitled
+2026-12-12 13:32:54.059193+0000 LiveArabicTranslator[14323:51779] [unspecified] container_create_or_lookup_app_group_path_by_app_group_identifier: client is not entitled
+2026-12-12 13:32:54.059651+0000 LiveArabicTranslator[14323:51779] [unspecified] container_create_or_lookup_app_group_path_by_app_group_identifier: client is not entitled
+2026-12-12 13:32:54.060046+0000 LiveArabicTranslator[14323:51779] [unspecified] container_create_or_lookup_app_group_path_by_app_group_identifier: client is not entitled
+2026-12-12 13:32:54.060383+0000 LiveArabicTranslator[14323:51779] [unspecified] container_create_or_lookup_app_group_path_by_app_group_identifier: client is not entitled
+2026-12-12 13:32:54.065185+0000 LiveArabicTranslator[14323:51779] [unspecified] container_create_or_lookup_app_group_path_by_app_group_identifier: client is not entitled
+2026-12-12 13:32:54.146195+0000 LiveArabicTranslator[14323:51779] [unspecified] container_create_or_lookup_app_group_path_by_app_group_identifier: client is not entitled
+Test Case '-[AppTests.AudioSocketTests testReopeningOnEveryForegroundEventKeepsThePortWorking]' passed (1.713 seconds).
+Test Case '-[AppTests.AudioSocketTests testTheFramesThatArriveAreTheFramesThatWereSent]' started.
+2026-12-12 13:32:54.157717+0000 LiveArabicTranslator[14323:52170] [] nw_listener_socket_inbox_create_socket setsockopt SO_NECP_LISTENUUID failed [2: No such file or directory]
+2026-12-12 13:32:54.166839+0000 LiveArabicTranslator[14323:51779] [unspecified] container_create_or_lookup_app_group_path_by_app_group_identifier: client is not entitled
+2026-12-12 13:32:54.167364+0000 LiveArabicTranslator[14323:51779] [unspecified] container_create_or_lookup_app_group_path_by_app_group_identifier: client is not entitled
+2026-12-12 13:32:54.168608+0000 LiveArabicTranslator[14323:51779] [unspecified] container_create_or_lookup_app_group_path_by_app_group_identifier: client is not entitled
+2026-12-12 13:32:54.169044+0000 LiveArabicTranslator[14323:51779] [unspecified] co2026-12-12 13:32:54.171894+0000 LiveArabicTranslator[14323:52179] [TextAPI] Delegate says translation isn't supported on the current device, showing error to the user
+ntainer_create_or_lookup_app_group_path_by_app_group_identifier: client is not entitled
+2026-12-12 13:32:54.275559+0000 LiveArabicTranslator[14323:52179] [TextAPI] Preflight checks showed translation isn't supported on the current device, but can't show error to user, so reporting unsupported pairing
+2026-12-12 13:32:54.275700+0000 LiveArabicTranslator[14323:52179] [TextAPI] Translation isn't supported on the current device and the user was informed, returning error to the client: Error Domain=TranslationErrorDomain Code=11 "(null)" UserInfo={sourceLocale=<_NSSwiftLocale: 0x6000002323e0>, targetLocale=<_NSSwiftLocale: 0x6000002b0320>}
+2026-12-12 13:32:54.281979+0000 LiveArabicTranslator[14323:52177] [TextAPI] Delegate says translation isn't supported on the current device, showing error to the user
+Test Case '-[AppTests.AudioSocketTests testTheFramesThatArriveAreTheFramesThatWereSent]' passed (0.288 seconds).
+Test Case '-[AppTests.AudioSocketTests testTheSenderKeepsRetryingUntilThePortOpens]' started.
+2026-12-12 13:32:54.446571+0000 LiveArabicTranslator[14323:51779] [unspecified] container_create_or_lookup_app_group_path_by_app_group_identifier: client is not entitled
+2026-12-12 13:32:54.535477+0000 LiveArabicTranslator[14323:52177] [connection] nw_socket_handle_socket_event [C5:1] Socket SO_ERROR [61: Connection refused]
+2026-12-12 13:32:54.537476+0000 LiveArabicTranslator[14323:52177] [connection] nw_endpoint_flow_failed_with_error [C5 127.0.0.1:47911 in_progress socket-flow (satisfied (Path is satisfied), interface: lo0)] already failing, returning
+2026-12-12 13:32:54.817592+0000 LiveArabicTranslator[14323:52170] [connection] nw_socket_handle_socket_event [C6:1] Socket SO_ERROR [61: Connection refused]
+2026-12-12 13:32:54.818685+0000 LiveArabicTranslator[14323:52170] [connection] nw_endpoint_flow_failed_with_error [C6 127.0.0.1:47911 in_progress socket-flow (satisfied (Path is satisfied), interface: lo0)] already failing, returning
+2026-12-12 13:32:55.386329+0000 LiveArabicTranslator[14323:52176] [connection] nw_socket_handle_socket_event [C7:1] Socket SO_ERROR [61: Connection refused]
+2026-12-12 13:32:55.390273+0000 LiveArabicTranslator[14323:52176] [connection] nw_endpoint_flow_failed_with_error [C7 127.0.0.1:47911 in_progress socket-flow (satisfied (Path is satisfied), interface: lo0)] already failing, returning
+2026-12-12 13:32:55.836572+0000 LiveArabicTranslator[14323:51779] [unspecified] container_create_or_lookup_app_group_path_by_app_group_identifier: client is not entitled
+2026-12-12 13:32:55.837156+0000 LiveArabicTranslator[14323:51779] [unspecified] container_create_or_lookup_app_group_path_by_app_group_identifier: client is not entitled
+2026-12-12 13:32:55.837714+0000 LiveArabicTranslator[14323:51779] [unspecified] container_create_or_lookup_app_group_path_by_app_group_identifier: client is not entitled
+2026-12-12 13:32:55.955579+0000 LiveArabicTranslator[14323:52177] [] nw_listener_socket_inbox_create_socket setsockopt SO_NECP_LISTENUUID failed [2: No such file or directory]
+Test Case '-[AppTests.AudioSocketTests testTheSenderKeepsRetryingUntilThePortOpens]' passed (2.212 seconds).
+Test Suite 'AudioSocketTests' passed at 2026-12-12 13:32:56.657.
+	 Executed 3 tests, with 0 failures (0 unexpected) in 4.214 (4.215) seconds
+Test Suite 'CaptionAssemblerTests' started at 2026-12-12 13:32:56.657.
+Test Case '-[AppTests.CaptionAssemblerTests testEmptyTranscriptIsIgnored]' started.
+Test Case '-[AppTests.CaptionAssemblerTests testEmptyTranscriptIsIgnored]' passed (0.001 seconds).
+Test Case '-[AppTests.CaptionAssemblerTests testFinalIsAlwaysReleased]' started.
+Test Case '-[AppTests.CaptionAssemblerTests testFinalIsAlwaysReleased]' passed (0.000 seconds).
+Test Case '-[AppTests.CaptionAssemblerTests testGrowingPartialIsReleasedOnce]' started.
+Test Case '-[AppTests.CaptionAssemblerTests testGrowingPartialIsReleasedOnce]' passed (0.001 seconds).
+Test Case '-[AppTests.CaptionAssemblerTests testResetForgetsState]' started.
+Test Case '-[AppTests.CaptionAssemblerTests testResetForgetsState]' passed (0.001 seconds).
+Test Case '-[AppTests.CaptionAssemblerTests testShortPartialIsHeldBack]' started.
+Test Case '-[AppTests.CaptionAssemblerTests testShortPartialIsHeldBack]' passed (0.001 seconds).
+Test Case '-[AppTests.CaptionAssemblerTests testShrinkingTranscriptIsIgnored]' started.
+Test Case '-[AppTests.CaptionAssemblerTests testShrinkingTranscriptIsIgnored]' passed (0.001 seconds).
+Test Suite 'CaptionAssemblerTests' passed at 2026-12-12 13:32:56.662.
+	 Executed 6 tests, with 0 failures (0 unexpected) in 0.003 (0.005) seconds
+Test Suite 'GeminiTranslatorTests' started at 2026-12-12 13:32:56.664.
+Test Case '-[AppTests.GeminiTranslatorTests testEmptyEnvelopeThrows]' started.
+Test Case '-[AppTests.GeminiTranslatorTests testEmptyEnvelopeThrows]' passed (0.002 seconds).
+Test Case '-[AppTests.GeminiTranslatorTests testFallsBackToPlainTextWhenTheModelIgnoresTheJsonInstruction]' started.
+Test Case '-[AppTests.GeminiTranslatorTests testFallsBackToPlainTextWhenTheModelIgnoresTheJsonInstruction]' passed (0.001 seconds).
+Test Case '-[AppTests.GeminiTranslatorTests testFirstModelIsTheOneGoogleRecommendsForNewKeys]' started.
+Test Case '-[AppTests.GeminiTranslatorTests testFirstModelIsTheOneGoogleRecommendsForNewKeys]' passed (0.001 seconds).
+Test Case '-[AppTests.GeminiTranslatorTests testInstructionAsksForEverydayArabicWithoutDialect]' started.
+Test Case '-[AppTests.GeminiTranslatorTests testInstructionAsksForEverydayArabicWithoutDialect]' passed (0.001 seconds).
+Test Case '-[AppTests.GeminiTranslatorTests testInstructionForbidsAddingToWhatWasSaid]' started.
+Test Case '-[AppTests.GeminiTranslatorTests testInstructionForbidsAddingToWhatWasSaid]' passed (0.001 seconds).
+Test Case '-[AppTests.GeminiTranslatorTests testInstructionForbidsSofteningAndEuphemism]' started.
+Test Case '-[AppTests.GeminiTranslatorTests testInstructionForbidsSofteningAndEuphemism]' passed (0.001 seconds).
+Test Case '-[AppTests.GeminiTranslatorTests testReadsTheJsonReply]' started.
+Test Case '-[AppTests.GeminiTranslatorTests testReadsTheJsonReply]' passed (0.001 seconds).
+Test Case '-[AppTests.GeminiTranslatorTests testRetirementAnswersMoveToTheNextModel]' started.
+Test Case '-[AppTests.GeminiTranslatorTests testRetirementAnswersMoveToTheNextModel]' passed (0.000 seconds).
+Test Suite 'GeminiTranslatorTests' passed at 2026-12-12 13:32:56.762.
+	 Executed 8 tests, with 0 failures (0 unexpected) in 0.007 (0.098) seconds
+Test Suite 'LanguageAutoDetectorTests' started at 2026-12-12 13:32:56.762.
+Test Case '-[AppTests.LanguageAutoDetectorTests testDetectsGermanAfterTwoConfirmations]' started.
+Test Case '-[AppTests.LanguageAutoDetectorTests testDetectsGermanAfterTwoConfirmations]' passed (0.035 seconds).
+Test Case '-[AppTests.LanguageAutoDetectorTests testDifferentLanguagesDoNotAccumulate]' started.
+Test Case '-[AppTests.LanguageAutoDetectorTests testDifferentLanguagesDoNotAccumulate]' passed (0.008 seconds).
+Test Case '-[AppTests.LanguageAutoDetectorTests testIgnoresVeryShortText]' started.
+Test Case '-[AppTests.LanguageAutoDetectorTests testIgnoresVeryShortText]' passed (0.001 seconds).
+Test Case '-[AppTests.LanguageAutoDetectorTests testPrimarySubtag]' started.
+Test Case '-[AppTests.LanguageAutoDetectorTests testPrimarySubtag]' passed (0.001 seconds).
+Test Case '-[AppTests.LanguageAutoDetectorTests testResetClearsConfirmations]' started.
+Test Case '-[AppTests.LanguageAutoDetectorTests testResetClearsConfirmations]' passed (0.009 seconds).
+Test Case '-[AppTests.LanguageAutoDetectorTests testStaysWhenLanguageMatches]' started.
+Test Case '-[AppTests.LanguageAutoDetectorTests testStaysWhenLanguageMatches]' passed (0.011 seconds).
+Test Suite 'LanguageAutoDetectorTests' passed at 2026-12-12 13:32:56.850.
+	 Executed 6 tests, with 0 failures (0 unexpected) in 0.065 (0.088) seconds
+Test Suite 'LanguageCatalogTests' started at 2026-12-12 13:32:56.850.
+Test Case '-[AppTests.LanguageCatalogTests testCandidateListIsBroadAndUnique]' started.
+Test Case '-[AppTests.LanguageCatalogTests testCandidateListIsBroadAndUnique]' passed (0.001 seconds).
+Test Case '-[AppTests.LanguageCatalogTests testTargetIsArabic]' started.
+Test Case '-[AppTests.LanguageCatalogTests testTargetIsArabic]' passed (0.001 seconds).
+Test Case '-[AppTests.LanguageCatalogTests testUsableRequiresBothSpeechAndTranslation]' started.
+Test Case '-[AppTests.LanguageCatalogTests testUsableRequiresBothSpeechAndTranslation]' passed (0.001 seconds).
+Test Suite 'LanguageCatalogTests' passed at 2026-12-12 13:32:56.857.
+	 Executed 3 tests, with 0 failures (0 unexpected) in 0.002 (0.007) seconds
+Test Suite 'LevantineGlossaryTests' started at 2026-12-12 13:32:56.857.
+Test Case '-[AppTests.LevantineGlossaryTests testCollapsesWhitespace]' started.
+Test Case '-[AppTests.LevantineGlossaryTests testCollapsesWhitespace]' passed (0.002 seconds).
+Test Case '-[AppTests.LevantineGlossaryTests testEmptyInput]' started.
+Test Case '-[AppTests.LevantineGlossaryTests testEmptyInput]' passed (0.001 seconds).
+Test Case '-[AppTests.LevantineGlossaryTests testLeavesPlainTextAlone]' started.
+Test Case '-[AppTests.LevantineGlossaryTests testLeavesPlainTextAlone]' passed (0.001 seconds).
+Test Case '-[AppTests.LevantineGlossaryTests testReplacesCommonPhrases]' started.
+Test Case '-[AppTests.LevantineGlossaryTests testReplacesCommonPhrases]' passed (0.001 seconds).
+Test Case '-[AppTests.LevantineGlossaryTests testTwoWordPhraseWinsOverSingleWord]' started.
+Test Case '-[AppTests.LevantineGlossaryTests testTwoWordPhraseWinsOverSingleWord]' passed (0.001 seconds).
+Test Suite 'LevantineGlossaryTests' passed at 2026-12-12 13:32:56.864.
+	 Executed 5 tests, with 0 failures (0 unexpected) in 0.004 (0.006) seconds
+Test Suite 'PCMExtractorTests' started at 2026-12-12 13:32:56.925.
+Test Case '-[AppTests.PCMExtractorTests testDiagnosticMessagesTravelOverTheSameStream]' started.
+Test Case '-[AppTests.PCMExtractorTests testDiagnosticMessagesTravelOverTheSameStream]' passed (0.001 seconds).
+Test Case '-[AppTests.PCMExtractorTests testFloatInterleavedStillWorks]' started.
+Test Case '-[AppTests.PCMExtractorTests testFloatInterleavedStillWorks]' passed (0.066 seconds).
+Test Case '-[AppTests.PCMExtractorTests testSignedSixteenBitInterleavedStereoIsConverted]' started.
+Test Case '-[AppTests.PCMExtractorTests testSignedSixteenBitInterleavedStereoIsConverted]' passed (0.001 seconds).
+Test Case '-[AppTests.PCMExtractorTests testSignedSixteenBitMonoIsConverted]' started.
+Test Case '-[AppTests.PCMExtractorTests testSignedSixteenBitMonoIsConverted]' passed (0.001 seconds).
+Test Suite 'PCMExtractorTests' passed at 2026-12-12 13:32:56.997.
+	 Executed 4 tests, with 0 failures (0 unexpected) in 0.069 (0.071) seconds
+Test Suite 'ProfanityMapTests' started at 2026-12-12 13:32:56.997.
+Test Case '-[AppTests.ProfanityMapTests testMapLoadsFromBundle]' started.
+Test Case '-[AppTests.ProfanityMapTests testMapLoadsFromBundle]' passed (0.001 seconds).
+Test Case '-[AppTests.ProfanityMapTests testMaskHidesTheSwearingAndRestoreBringsTheStrongArabicBack]' started.
+Test Case '-[AppTests.ProfanityMapTests testMaskHidesTheSwearingAndRestoreBringsTheStrongArabicBack]' passed (0.001 seconds).
+Test Case '-[AppTests.ProfanityMapTests testOrdinaryTextIsUntouched]' started.
+Test Case '-[AppTests.ProfanityMapTests testOrdinaryTextIsUntouched]' passed (0.001 seconds).
+Test Case '-[AppTests.ProfanityMapTests testSonOfABitchUsesTheStrongForm]' started.
+Test Case '-[AppTests.ProfanityMapTests testSonOfABitchUsesTheStrongForm]' passed (0.001 seconds).
+Test Suite 'ProfanityMapTests' passed at 2026-12-12 13:32:57.017.
+	 Executed 4 tests, with 0 failures (0 unexpected) in 0.003 (0.020) seconds
+Test Suite 'RecognizerStallPolicyTests' started at 2026-12-12 13:32:57.017.
+Test Case '-[AppTests.RecognizerStallPolicyTests testDoesNotFireWhileResultsAreArriving]' started.
+Test Case '-[AppTests.RecognizerStallPolicyTests testDoesNotFireWhileResultsAreArriving]' passed (0.002 seconds).
+Test Case '-[AppTests.RecognizerStallPolicyTests testDoesNotFireWithoutBuffers]' started.
+Test Case '-[AppTests.RecognizerStallPolicyTests testDoesNotFireWithoutBuffers]' passed (0.001 seconds).
+Test Case '-[AppTests.RecognizerStallPolicyTests testFiresOnSilenceAfterResultsAlreadyArrived]' started.
+Test Case '-[AppTests.RecognizerStallPolicyTests testFiresOnSilenceAfterResultsAlreadyArrived]' passed (0.001 seconds).
+Test Case '-[AppTests.RecognizerStallPolicyTests testStopsAfterTheRestartBudget]' started.
+Test Case '-[AppTests.RecognizerStallPolicyTests testStopsAfterTheRestartBudget]' passed (0.001 seconds).
+Test Suite 'RecognizerStallPolicyTests' passed at 2026-12-12 13:32:57.025.
+	 Executed 4 tests, with 0 failures (0 unexpected) in 0.005 (0.007) seconds
+Test Suite 'AppTests.xctest' passed at 2026-12-12 13:32:57.025.
+	 Executed 55 tests, with 0 failures (0 unexpected) in 4.383 (5.136) seconds
+Test Suite 'All tests' passed at 2026-12-12 13:32:57.025.
+	 Executed 55 tests, with 0 failures (0 unexpected) in 4.383 (5.137) seconds
+2026-12-12 13:32:59.886754+0000 AppUITests-Runner[14500:52634] [Default] Running tests...
+    t =      nans Interface orientation changed to Portrait
+Test Suite 'All tests' started at 2026-12-12 13:33:05.831.
+Test Suite 'AppUITests.xctest' started at 2026-12-12 13:33:05.833.
+Test Suite 'LaunchUITests' started at 2026-12-12 13:33:05.834.
+Test Case '-[AppUITests.LaunchUITests testAppLaunchesAndShowsCaptureScreen]' started.
+    t =     0.00s Start Test at 2026-12-12 13:33:05.836
+    t =     0.87s Set Up
+    t =     0.88s Open com.khaledtranslate.livearabictranslator
+    t =     0.88s     Launch com.khaledtranslate.livearabictranslator
+2026-12-12 13:33:07.406 xcodebuild[12231:45610] [MT] IDELaunchParametersSnapshot: The operation couldn’t be completed. (DebuggerLLDB.DebuggerVersionStore.StoreError error 0.)
+2026-12-12 13:33:07.406 xcodebuild[12231:45610] [MT] IDELaunchParametersSnapshot: no debugger version
+    t =     3.23s         Setting up automation session
+    t =     5.07s         Wait for com.khaledtranslate.livearabictranslator to idle
+    t =     7.04s Waiting 30.0s for "Live Arabic" StaticText to exist
+    t =     8.06s     Checking `Expect predicate `existsNoRetry == 1` for object "Live Arabic" StaticText`
+    t =     8.06s         Checking existence of `"Live Arabic" StaticText`
+    t =     8.20s Checking existence of `"Start the broadcast, and everything on screen gets Arabic captions" StaticText`
+    t =     8.26s Checking existence of `"sourceLanguagePicker" Any`
+    t =     8.30s Checking existence of `"captureSourceLink" Any`
+/Users/runner/work/live-arabic-translator/live-arabic-translator/Tests/AppUITests/LaunchUITests.swift:12: error: -[AppUITests.LaunchUITests testAppLaunchesAndShowsCaptureScreen] : XCTAssertTrue failed
+    t =     8.39s Checking existence of `"broadcastPicker" Any`
+    t =     8.48s Tear Down
+Test Case '-[AppUITests.LaunchUITests testAppLaunchesAndShowsCaptureScreen]' failed (8.735 seconds).
+Test Suite 'LaunchUITests' failed at 2026-12-12 13:33:14.571.
+	 Executed 1 test, with 1 failure (0 unexpected) in 8.735 (8.737) seconds
+Test Suite 'PipelineSelfTestUITests' started at 2026-12-12 13:33:14.571.
+Test Case '-[AppUITests.PipelineSelfTestUITests testSpokenClipRunsThroughTheWholePipeline]' started.
+    t =     0.00s Start Test at 2026-12-12 13:33:14.572
+    t =     0.03s Set Up
+    t =     0.03s Open com.khaledtranslate.livearabictranslator
+    t =     0.03s     Launch com.khaledtranslate.livearabictranslator
+    t =     0.03s         Terminate com.khaledtranslate.livearabictranslator:14999
+2026-12-12 13:33:15.659 xcodebuild[12231:45610] [MT] IDELaunchParametersSnapshot: The operation couldn’t be completed. (DebuggerLLDB.DebuggerVersionStore.StoreError error 0.)
+2026-12-12 13:33:15.659 xcodebuild[12231:45610] [MT] IDELaunchParametersSnapshot: no debugger version
+    t =     2.13s         Setting up automation session
+    t =     4.12s         Wait for com.khaledtranslate.livearabictranslator to idle
+    t =     5.53s Checking existence of `"Allow" Button`
+    t =     5.71s Checking existence of `"OK" Button`
+    t =     5.74s Checking existence of `"Allow" Button`
+    t =     7.15s Checking existence of `"OK" Button`
+    t =     8.73s Checking existence of `"Allow" Button`
+    t =     8.77s Checking existence of `"OK" Button`
+    t =     8.81s Checking existence of `"Allow" Button`
+    t =     8.96s Checking existence of `"OK" Button`
+    t =     9.90s Checking existence of `"Allow" Button`
+    t =     9.93s Checking existence of `"OK" Button`
+    t =     9.96s Checking existence of `"Allow" Button`
+    t =    10.08s Checking existence of `"OK" Button`
+    t =    10.71s Checking existence of `"Allow" Button`
+    t =    10.74s Checking existence of `"OK" Button`
+    t =    10.76s Checking existence of `"Allow" Button`
+    t =    10.77s Checking existence of `"OK" Button`
+    t =    11.20s Checking existence of `"Allow" Button`
+    t =    11.22s Checking existence of `"OK" Button`
+    t =    11.26s Checking existence of `"Allow" Button`
+    t =    11.28s Checking existence of `"OK" Button`
+    t =    11.70s Checking existence of `"Allow" Button`
+    t =    11.73s Checking existence of `"OK" Button`
+    t =    11.76s Checking existence of `"Allow" Button`
+    t =    11.77s Checking existence of `"OK" Button`
+    t =    12.20s Checking existence of `"Allow" Button`
+    t =    12.23s Checking existence of `"OK" Button`
+    t =    12.26s Checking existence of `"Allow" Button`
+    t =    12.28s Checking existence of `"OK" Button`
+    t =    12.69s Checking existence of `"Allow" Button`
+    t =    12.73s Checking existence of `"OK" Button`
+    t =    12.76s Checking existence of `"Allow" Button`
+    t =    12.77s Checking existence of `"OK" Button`
+    t =    13.19s Checking existence of `"Allow" Button`
+    t =    13.23s Checking existence of `"OK" Button`
+    t =    13.25s Checking existence of `"Allow" Button`
+    t =    13.27s Checking existence of `"OK" Button`
+    t =    13.68s Checking existence of `"Allow" Button`
+    t =    13.72s Checking existence of `"OK" Button`
+    t =    13.75s Checking existence of `"Allow" Button`
+    t =    13.77s Checking existence of `"OK" Button`
+    t =    14.19s Checking existence of `"Allow" Button`
+    t =    14.23s Checking existence of `"OK" Button`
+    t =    14.26s Checking existence of `"Allow" Button`
+    t =    14.27s Checking existence of `"OK" Button`
+    t =    14.68s Checking existence of `"Allow" Button`
+    t =    14.72s Checking existence of `"OK" Button`
+    t =    14.74s Checking existence of `"Allow" Button`
+    t =    14.75s Checking existence of `"OK" Button`
+    t =    15.17s Checking existence of `"Allow" Button`
+    t =    15.21s Checking existence of `"OK" Button`
+    t =    15.23s Checking existence of `"Allow" Button`
+    t =    15.24s Checking existence of `"OK" Button`
+    t =    15.67s Checking existence of `"Allow" Button`
+    t =    15.69s Checking existence of `"OK" Button`
+    t =    15.72s Checking existence of `"Allow" Button`
+    t =    15.73s Checking existence of `"OK" Button`
+    t =    16.15s Checking existence of `"Allow" Button`
+    t =    16.25s Checking existence of `"OK" Button`
+    t =    16.29s Checking existence of `"Allow" Button`
+    t =    16.37s Checking existence of `"OK" Button`
+    t =    16.84s Checking existence of `"Allow" Button`
+    t =    16.87s Checking existence of `"OK" Button`
+    t =    16.91s Checking existence of `"Allow" Button`
+    t =    16.92s Checking existence of `"OK" Button`
+    t =    17.35s Checking existence of `"Allow" Button`
+    t =    17.39s Checking existence of `"OK" Button`
+    t =    17.42s Checking existence of `"Allow" Button`
+    t =    17.43s Checking existence of `"OK" Button`
+    t =    17.86s Checking existence of `"Allow" Button`
+    t =    17.91s Checking existence of `"OK" Button`
+    t =    17.95s Checking existence of `"Allow" Button`
+    t =    17.96s Checking existence of `"OK" Button`
+    t =    18.38s Checking existence of `"Allow" Button`
+    t =    18.41s Checking existence of `"OK" Button`
+    t =    18.45s Checking existence of `"Allow" Button`
+    t =    18.48s Checking existence of `"OK" Button`
+    t =    18.95s Checking existence of `"Allow" Button`
+    t =    19.05s Checking existence of `"OK" Button`
+    t =    19.09s Checking existence of `"Allow" Button`
+    t =    19.40s Checking existence of `"OK" Button`
+    t =    19.97s Checking existence of `"Allow" Button`
+    t =    20.00s Checking existence of `"OK" Button`
+    t =    20.02s Checking existence of `"Allow" Button`
+    t =    20.08s Checking existence of `"OK" Button`
+    t =    20.54s Checking existence of `"Allow" Button`
+    t =    20.57s Checking existence of `"OK" Button`
+    t =    20.60s Checking existence of `"Allow" Button`
+    t =    20.65s Checking existence of `"OK" Button`
+    t =    21.10s Checking existence of `"Allow" Button`
+    t =    21.12s Checking existence of `"OK" Button`
+    t =    21.15s Checking existence of `"Allow" Button`
+    t =    21.18s Checking existence of `"OK" Button`
+    t =    21.62s Checking existence of `"Allow" Button`
+    t =    21.67s Checking existence of `"OK" Button`
+    t =    21.70s Checking existence of `"Allow" Button`
+    t =    21.73s Checking existence of `"OK" Button`
+    t =    22.16s Checking existence of `"Allow" Button`
+    t =    22.19s Checking existence of `"OK" Button`
+    t =    22.22s Checking existence of `"Allow" Button`
+    t =    22.24s Checking existence of `"OK" Button`
+    t =    22.70s Checking existence of `"Allow" Button`
+    t =    22.72s Checking existence of `"OK" Button`
+    t =    22.75s Checking existence of `"Allow" Button`
+    t =    22.78s Checking existence of `"OK" Button`
+    t =    23.22s Checking existence of `"Allow" Button`
+    t =    23.25s Checking existence of `"OK" Button`
+    t =    23.27s Checking existence of `"Allow" Button`
+    t =    23.31s Checking existence of `"OK" Button`
+    t =    23.74s Checking existence of `"Allow" Button`
+    t =    23.77s Checking existence of `"OK" Button`
+    t =    23.79s Checking existence of `"Allow" Button`
+    t =    23.82s Checking existence of `"OK" Button`
+    t =    24.27s Checking existence of `"Allow" Button`
+    t =    24.30s Checking existence of `"OK" Button`
+    t =    24.33s Checking existence of `"Allow" Button`
+    t =    24.39s Checking existence of `"OK" Button`
+    t =    24.83s Checking existence of `"Allow" Button`
+    t =    24.86s Checking existence of `"OK" Button`
+    t =    24.89s Checking existence of `"Allow" Button`
+    t =    25.19s Checking existence of `"OK" Button`
+    t =    25.70s Checking existence of `"Allow" Button`
+    t =    25.74s Checking existence of `"OK" Button`
+    t =    25.77s Checking existence of `"Allow" Button`
+    t =    25.87s Checking existence of `"OK" Button`
+    t =    26.35s Checking existence of `"Allow" Button`
+    t =    26.38s Checking existence of `"OK" Button`
+    t =    26.40s Checking existence of `"Allow" Button`
+    t =    26.44s Checking existence of `"OK" Button`
+    t =    26.87s Checking existence of `"Allow" Button`
+    t =    26.91s Checking existence of `"OK" Button`
+    t =    26.94s Checking existence of `"Allow" Button`
+    t =    27.04s Checking existence of `"OK" Button`
+    t =    27.47s Checking existence of `"Allow" Button`
+    t =    27.50s Checking existence of `"OK" Button`
+    t =    27.52s Checking existence of `"Allow" Button`
+    t =    27.56s Checking existence of `"OK" Button`
+    t =    28.00s Checking existence of `"Allow" Button`
+    t =    28.04s Checking existence of `"OK" Button`
+    t =    28.07s Checking existence of `"Allow" Button`
+    t =    28.11s Checking existence of `"OK" Button`
+    t =    28.55s Checking existence of `"Allow" Button`
+    t =    28.59s Checking existence of `"OK" Button`
+    t =    28.62s Checking existence of `"Allow" Button`
+    t =    28.66s Checking existence of `"OK" Button`
+    t =    29.10s Checking existence of `"Allow" Button`
+    t =    29.13s Checking existence of `"OK" Button`
+    t =    29.16s Checking existence of `"Allow" Button`
+    t =    29.19s Checking existence of `"OK" Button`
+    t =    29.63s Checking existence of `"Allow" Button`
+    t =    29.67s Checking existence of `"OK" Button`
+    t =    29.72s Checking existence of `"Allow" Button`
+    t =    29.75s Checking existence of `"OK" Button`
+    t =    30.21s Checking existence of `"Allow" Button`
+    t =    30.25s Checking existence of `"OK" Button`
+    t =    30.29s Checking existence of `"Allow" Button`
+    t =    30.38s Checking existence of `"OK" Button`
+    t =    30.84s Checking existence of `"Allow" Button`
+    t =    30.86s Checking existence of `"OK" Button`
+    t =    30.90s Checking existence of `"Allow" Button`
+    t =    30.93s Checking existence of `"OK" Button`
+    t =    31.38s Checking existence of `"Allow" Button`
+    t =    31.41s Checking existence of `"OK" Button`
+    t =    31.43s Checking existence of `"Allow" Button`
+    t =    31.47s Checking existence of `"OK" Button`
+    t =    31.92s Checking existence of `"Allow" Button`
+    t =    31.96s Checking existence of `"OK" Button`
+    t =    32.01s Checking existence of `"Allow" Button`
+    t =    32.08s Checking existence of `"OK" Button`
+    t =    32.53s Checking existence of `"Allow" Button`
+    t =    32.57s Checking existence of `"OK" Button`
+    t =    32.61s Checking existence of `"Allow" Button`
+    t =    32.63s Checking existence of `"OK" Button`
+    t =    33.08s Checking existence of `"Allow" Button`
+    t =    33.13s Checking existence of `"OK" Button`
+    t =    33.17s Checking existence of `"Allow" Button`
+    t =    33.20s Checking existence of `"OK" Button`
+    t =    33.64s Checking existence of `"Allow" Button`
+    t =    33.68s Checking existence of `"OK" Button`
+    t =    33.71s Checking existence of `"Allow" Button`
+    t =    33.73s Checking existence of `"OK" Button`
+    t =    34.17s Checking existence of `"Allow" Button`
+    t =    34.20s Checking existence of `"OK" Button`
+    t =    34.23s Checking existence of `"Allow" Button`
+    t =    34.28s Checking existence of `"OK" Button`
+    t =    34.71s Checking existence of `"Allow" Button`
+    t =    34.74s Checking existence of `"OK" Button`
+    t =    34.77s Checking existence of `"Allow" Button`
+    t =    34.79s Checking existence of `"OK" Button`
+    t =    35.23s Checking existence of `"Allow" Button`
+    t =    35.25s Checking existence of `"OK" Button`
+    t =    35.28s Checking existence of `"Allow" Button`
+    t =    35.30s Checking existence of `"OK" Button`
+    t =    35.73s Checking existence of `"Allow" Button`
+    t =    35.77s Checking existence of `"OK" Button`
+    t =    35.79s Checking existence of `"Allow" Button`
+    t =    35.83s Checking existence of `"OK" Button`
+    t =    36.27s Checking existence of `"Allow" Button`
+    t =    36.30s Checking existence of `"OK" Button`
+    t =    36.34s Checking existence of `"Allow" Button`
+    t =    36.37s Checking existence of `"OK" Button`
+    t =    36.82s Checking existence of `"Allow" Button`
+    t =    36.85s Checking existence of `"OK" Button`
+    t =    36.88s Checking existence of `"Allow" Button`
+    t =    36.90s Checking existence of `"OK" Button`
+    t =    37.33s Checking existence of `"Allow" Button`
+    t =    37.37s Checking existence of `"OK" Button`
+    t =    37.39s Checking existence of `"Allow" Button`
+    t =    37.43s Checking existence of `"OK" Button`
+    t =    37.87s Checking existence of `"Allow" Button`
+    t =    37.90s Checking existence of `"OK" Button`
+    t =    37.94s Checking existence of `"Allow" Button`
+    t =    37.97s Checking existence of `"OK" Button`
+    t =    38.40s Checking existence of `"Allow" Button`
+    t =    38.44s Checking existence of `"OK" Button`
+    t =    38.47s Checking existence of `"Allow" Button`
+    t =    38.55s Checking existence of `"OK" Button`
+    t =    38.98s Checking existence of `"Allow" Button`
+    t =    39.01s Checking existence of `"OK" Button`
+    t =    39.04s Checking existence of `"Allow" Button`
+    t =    39.07s Checking existence of `"OK" Button`
+    t =    39.51s Checking existence of `"Allow" Button`
+    t =    39.54s Checking existence of `"OK" Button`
+    t =    39.57s Checking existence of `"Allow" Button`
+    t =    39.60s Checking existence of `"OK" Button`
+    t =    40.05s Checking existence of `"Allow" Button`
+    t =    40.07s Checking existence of `"OK" Button`
+    t =    40.09s Checking existence of `"Allow" Button`
+    t =    40.13s Checking existence of `"OK" Button`
+    t =    40.57s Checking existence of `"Allow" Button`
+    t =    40.59s Checking existence of `"OK" Button`
+    t =    40.62s Checking existence of `"Allow" Button`
+    t =    40.66s Checking existence of `"OK" Button`
+    t =    41.09s Checking existence of `"Allow" Button`
+    t =    41.11s Checking existence of `"OK" Button`
+    t =    41.16s Checking existence of `"Allow" Button`
+    t =    41.20s Checking existence of `"OK" Button`
+    t =    41.65s Checking existence of `"Allow" Button`
+    t =    41.68s Checking existence of `"OK" Button`
+    t =    41.71s Checking existence of `"Allow" Button`
+    t =    41.74s Checking existence of `"OK" Button`
+    t =    42.18s Checking existence of `"Allow" Button`
+    t =    42.21s Checking existence of `"OK" Button`
+    t =    42.23s Checking existence of `"Allow" Button`
+    t =    42.28s Checking existence of `"OK" Button`
+    t =    42.71s Checking existence of `"Allow" Button`
+    t =    42.74s Checking existence of `"OK" Button`
+    t =    42.77s Checking existence of `"Allow" Button`
+    t =    42.79s Checking existence of `"OK" Button`
+    t =    43.22s Checking existence of `"Allow" Button`
+    t =    43.25s Checking existence of `"OK" Button`
+    t =    43.28s Checking existence of `"Allow" Button`
+    t =    43.30s Checking existence of `"OK" Button`
+    t =    43.74s Checking existence of `"Allow" Button`
+    t =    43.77s Checking existence of `"OK" Button`
+    t =    43.80s Checking existence of `"Allow" Button`
+    t =    43.83s Checking existence of `"OK" Button`
+    t =    44.26s Checking existence of `"Allow" Button`
+    t =    44.30s Checking existence of `"OK" Button`
+    t =    44.32s Checking existence of `"Allow" Button`
+    t =    44.39s Checking existence of `"OK" Button`
+    t =    44.83s Checking existence of `"Allow" Button`
+    t =    44.87s Checking existence of `"OK" Button`
+    t =    44.90s Checking existence of `"Allow" Button`
+    t =    44.97s Checking existence of `"OK" Button`
+    t =    45.54s Waiting 240.0s for "selfTestDone" StaticText to exist
+    t =    46.58s     Checking `Expect predicate `existsNoRetry == 1` for object "selfTestDone" StaticText`
+    t =    46.58s         Checking existence of `"selfTestDone" StaticText`
+    t =    46.66s Get all elements bound by index for: Elements matching predicate '"selfTestLine" IN identifiers'
+    t =    46.72s Find the "selfTestLine" StaticText
+    t =    46.77s Find the "selfTestLine" StaticText
+    t =    46.83s Find the "selfTestLine" StaticText
+    t =    46.88s Find the "selfTestLine" StaticText
+    t =    46.92s Find the "selfTestLine" StaticText
+    t =    46.96s Find the "selfTestLine" StaticText
+    t =    47.00s Find the "selfTestLine" StaticText
+    t =    47.05s Find the "selfTestLine" StaticText
+    t =    47.08s Find the "selfTestLine" StaticText
+    t =    47.14s Find the "selfTestLine" StaticText
+    t =    47.18s Find the "selfTestLine" StaticText
+    t =    47.23s Find the "selfTestLine" StaticText
+    t =    47.27s Find the "selfTestLine" StaticText
+    t =    47.30s Find the "selfTestLine" StaticText
+    t =    47.35s Find the "selfTestLine" StaticText
+    t =    47.41s Find the "selfTestLine" StaticText
+    t =    47.45s Find the "selfTestLine" StaticText
+    t =    47.50s Find the "selfTestLine" StaticText
+    t =    47.55s Find the "selfTestLine" StaticText
+    t =    47.58s Find the "selfTestLine" StaticText
+    t =    47.64s Find the "selfTestLine" StaticText
+    t =    47.68s Find the "selfTestLine" StaticText
+    t =    47.74s Find the "selfTestLine" StaticText
+    t =    47.78s Find the "selfTestLine" StaticText
+    t =    47.82s Find the "selfTestLine" StaticText
+    t =    47.87s Find the "selfTestLine" StaticText
+    t =    47.92s Find the "selfTestLine" StaticText
+    t =    47.97s Find the "selfTestLine" StaticText
+    t =    48.02s Find the "selfTestLine" StaticText
+    t =    48.06s Find the "selfTestLine" StaticText
+    t =    48.11s Find the "selfTestLine" StaticText
+    t =    48.15s Find the "selfTestLine" StaticText
+    t =    48.20s Find the "selfTestLine" StaticText
+    t =    48.24s Find the "selfTestLine" StaticText
+    t =    48.29s Find the "selfTestLine" StaticText
+    t =    48.33s Find the "selfTestLine" StaticText
+    t =    48.38s Find the "selfTestLine" StaticText
+    t =    48.42s Find the "selfTestLine" StaticText
+    t =    48.48s Find the "selfTestLine" StaticText
+    t =    48.52s Find the "selfTestLine" StaticText
+    t =    48.57s Find the "selfTestLine" StaticText
+    t =    48.63s Find the "selfTestLine" StaticText
+SELFTEST-REPORT-BEGIN
+SELFTEST| pipeline self test start
+SELFTEST| default audio source: broadcast
+SELFTEST| speech permission: authorized
+SELFTEST| clip: 245 frames, 2.83s of audio
+SELFTEST| server: Listening for capture on port 47823
+SELFTEST| server: Capture extension connected
+SELFTEST| transcript: The weather in Munich is cold today and it will rain tonight
+SELFTEST| translation unavailable: models not installed on this device
+SELFTEST| restart scenario start
+SELFTEST| restart fired: 29 buffers handed over, no result for 6.0s
+SELFTEST| restart scenario: recogniser restarted
+SELFTEST| server: Capture extension connected
+SELFTEST| restart transcript: Please buy some bread and milk on the way home
+SELFTEST| lab scenario start
+SELFTEST| lab: wrote 2.3s at 22050 Hz, peak 0.743
+SELFTEST| lab file: broadcast-capture.caf (2.3s, peak 0.743) → Please buy some bread and milk on the way home
+SELFTEST| lab captured: 2.3s, peak 0.743 → Please buy some bread and milk on the way home
+SELFTEST| lab scenario end
+SELFTEST| apple translation languages (21): ar-AE,de,en,en-GB,es,fr,hi,id,it,ja,ko,nl,pl,pt,ru,th,tr,uk,vi,zh,zh-TW
+SELFTEST| pair en->ar: unsupported
+SELFTEST| pair en->es: unsupported
+SELFTEST| pair es->en: unsupported
+SELFTEST| pair de->ar: unsupported
+SELFTEST| lang en: speech=yes onDevice=yes toArabic=unsupported
+SELFTEST| lang es: speech=yes onDevice=no toArabic=unsupported
+SELFTEST| lang fr: speech=yes onDevice=no toArabic=unsupported
+SELFTEST| lang de: speech=yes onDevice=no toArabic=unsupported
+SELFTEST| lang it: speech=yes onDevice=no toArabic=unsupported
+SELFTEST| lang pt: speech=yes onDevice=no toArabic=unsupported
+SELFTEST| lang nl: speech=yes onDevice=no toArabic=unsupported
+SELFTEST| lang tr: speech=yes onDevice=no toArabic=unsupported
+SELFTEST| lang ru: speech=yes onDevice=no toArabic=unsupported
+SELFTEST| lang uk: speech=yes onDevice=no toArabic=unsupported
+SELFTEST| lang pl: speech=yes onDevice=no toArabic=unsupported
+SELFTEST| lang hi: speech=yes onDevice=no toArabic=unsupported
+SELFTEST| lang id: speech=yes onDevice=no toArabic=unsupported
+SELFTEST| lang ja: speech=yes onDevice=no toArabic=unsupported
+SELFTEST| lang ko: speech=yes onDevice=no toArabic=unsupported
+SELFTEST| lang zh: speech=yes onDevice=no toArabic=unsupported
+SELFTEST| lang th: speech=yes onDevice=no toArabic=unsupported
+SELFTEST| lang vi: speech=yes onDevice=no toArabic=unsupported
+SELFTEST| pipeline self test end
+SELFTEST-REPORT-END
+    t =    48.67s Tear Down
+Test Case '-[AppUITests.PipelineSelfTestUITests testSpokenClipRunsThroughTheWholePipeline]' passed (48.915 seconds).
+Test Suite 'PipelineSelfTestUITests' passed at 2026-12-12 13:34:03.487.
+	 Executed 1 test, with 0 failures (0 unexpected) in 48.915 (48.916) seconds
+Test Suite 'AppUITests.xctest' failed at 2026-12-12 13:34:03.487.
+	 Executed 2 tests, with 1 failure (0 unexpected) in 57.650 (57.654) seconds
+Test Suite 'All tests' failed at 2026-12-12 13:34:03.488.
+	 Executed 2 tests, with 1 failure (0 unexpected) in 57.650 (57.657) seconds
+2026-12-12 13:34:26.764 xcodebuild[12231:45610] [MT] IDETestOperationsObserverDebug: 119.847 elapsed -- Testing started completed.
+2026-12-12 13:34:26.765 xcodebuild[12231:45610] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2026-12-12 13:34:26.765 xcodebuild[12231:45610] [MT] IDETestOperationsObserverDebug: 119.847 sec, +119.847 sec -- end
+
+Test session results, code coverage, and logs:
+	/Users/runner/work/live-arabic-translator/live-arabic-translator/build/Logs/Test/Test-LiveArabicTranslator-2026.12.12_13-32-17-+0000.xcresult
+
+Failing tests:
+	LaunchUITests.testAppLaunchesAndShowsCaptureScreen()
+
+** TEST EXECUTE FAILED **
+
+Testing started
