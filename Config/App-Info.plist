@@ -35,7 +35,6 @@
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>audio</string>
-		<string>picture-in-picture</string>
 		<string>screen-capture</string>
 	</array>
 	<key>UIFileSharingEnabled</key>
