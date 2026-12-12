@@ -20,6 +20,13 @@ struct ContentView: View {
                                 .foregroundStyle(.secondary)
                         }
                     }
+                    HStack(spacing: 12) {
+                        BroadcastPickerView()
+                            .frame(width: 44, height: 44)
+                            .accessibilityIdentifier("broadcastStartButton")
+                        Text("ابدأ البث من هالزر: بياخد صوت التطبيقات كلها بدون مايك")
+                            .font(.callout)
+                    }
                     LabeledContent("Audio frames", value: "\(model.framesReceived)")
                 } header: {
                     Text("Broadcast")

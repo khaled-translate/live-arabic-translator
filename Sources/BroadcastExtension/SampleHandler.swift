@@ -86,23 +86,39 @@ final class SampleHandler: RPBroadcastSampleHandler {
             loggedASBD = true
             appendLog("ASBD \(describeASBD(stream.pointee))")
         }
-        // The buffer as ReplayKit hands it, before anything of ours touches it.
-        if Date().timeIntervalSince(lastRawLog) >= 1, let block = CMSampleBufferGetDataBuffer(sampleBuffer) {
+        // The buffer as ReplayKit hands it, before anything of ours touches it: the real buffer
+        // list, its sizes, and the first 32 bytes as hex. Floats alone cannot tell "all zeros"
+        // from "read through the wrong pointer".
+        if Date().timeIntervalSince(lastRawLog) >= 1 {
             lastRawLog = Date()
-            var length = 0
-            var pointer: UnsafeMutablePointer<Int8>?
-            if CMBlockBufferGetDataPointer(block, atOffset: 0, lengthAtOffsetOut: nil, totalLengthOut: &length, dataPointerOut: &pointer) == noErr,
-               let pointer, length >= 4 {
-                let bytes = UnsafeRawPointer(pointer)
-                let sampleCount = min(5, length / 4)
-                var head: [String] = []
-                for i in 0..<sampleCount {
-                    let raw = bytes.loadUnaligned(fromByteOffset: i * 4, as: UInt32.self)
-                    let asFloat = Float(bitPattern: raw)
-                    head.append(String(format: "%@/%.4f", String(raw, radix: 16), asFloat))
+            let list = AudioBufferList.allocate(maximumBuffers: 8)
+            var block: CMBlockBuffer?
+            let status = CMSampleBufferGetAudioBufferListWithRetainedBlockBuffer(
+                sampleBuffer,
+                bufferListSizeNeededOut: nil,
+                bufferListOut: list.unsafeMutablePointer,
+                bufferListSize: AudioBufferList.sizeInBytes(maximumBuffers: 8),
+                blockBufferAllocator: kCFAllocatorDefault,
+                blockBufferMemoryAllocator: kCFAllocatorDefault,
+                flags: 0,
+                blockBufferOut: &block)
+            let buffers = UnsafeMutableAudioBufferListPointer(list.unsafeMutablePointer)
+            var sizes: [String] = []
+            var hex = ""
+            for (index, buffer) in buffers.enumerated() {
+                sizes.append("m\(index):\(buffer.mDataByteSize)b")
+                if index == 0, let data = buffer.mData {
+                    let bytes = UnsafeRawPointer(data)
+                    let count = min(32, Int(buffer.mDataByteSize))
+                    var out = ""
+                    for i in 0..<count {
+                        out += String(format: "%02x", bytes.loadUnaligned(fromByteOffset: i, as: UInt8.self))
+                    }
+                    hex = out
                 }
-                appendLog("raw buffer \(length) bytes, first5 [\(head.joined(separator: ","))]")
             }
+            appendLog("raw status \(status) buffers \(buffers.count) [\(sizes.joined(separator: " "))] hex32 \(hex)")
+            free(list.unsafeMutablePointer)
         }
         // The app-side extractor already understands every format ReplayKit hands out (16 and 32
         // bit integers, float, planar or interleaved) and is covered by its own tests.
@@ -119,7 +135,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
         resampled.withUnsafeBufferPointer { writer.write($0) }
         writer.noteFrames(resampled.count)
         if bufferCount % 50 == 0 {
-            appendLog("wrote \(resampled.count) frames at \(Int(audio.sampleRate))Hz, ring frames \(writer.framesWritten)")
+            appendLog("wrote \(resampled.count) frames at \(Int(targetFormat.sampleRate))Hz (from \(Int(audio.sampleRate))Hz), ring frames \(writer.framesWritten)")
         }
     }
 
