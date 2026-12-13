@@ -27,7 +27,7 @@ struct ContentView: View {
                         Text("ابدأ البث من هالزر: بياخد صوت التطبيقات كلها بدون مايك")
                             .font(.callout)
                     }
-                    GeminiKeyRow()
+                    GeminiKeyRow(onChange: { model.keyDidChange() })
                     LabeledContent("Audio frames", value: "\(model.framesReceived)")
                 } header: {
                     Text("Broadcast")
@@ -61,8 +61,8 @@ struct ContentView: View {
                         .clipShape(RoundedRectangle(cornerRadius: 10))
                         .accessibilityIdentifier("pipPreview")
                     Toggle("Float captions over other apps", isOn: Binding(
-                        get: { model.pipActive },
-                        set: { _ in model.toggleFloatingCaptions() }
+                        get: { model.floatingEnabled },
+                        set: { model.setFloatingEnabled($0) }
                     ))
                     .accessibilityIdentifier("pipToggle")
                     if let error = model.pipError {
@@ -73,7 +73,7 @@ struct ContentView: View {
                 } header: {
                     Text("Floating captions")
                 } footer: {
-                    Text("Uses a Picture in Picture window, the only way iOS lets an app stay on top of Instagram, TikTok or YouTube. Keep this app open until the floating window appears; after that it keeps running while you watch something else.")
+                    Text("Uses a Picture in Picture window, the only way iOS lets an app stay on top of Instagram, TikTok or YouTube. The window opens when you leave this app, never on top of it, and it closes itself the moment you come back. Close it for good with its own X, which also turns this switch off.")
                 }
 
                 Section {
@@ -194,12 +194,15 @@ private struct CaptureSourceView: View {
 /// Paste the Gemini key once. After that the row only says whether a key is saved, with a way to
 /// replace it; the key itself is never displayed again.
 private struct GeminiKeyRow: View {
+    /// Told when the key is saved or erased, so the coordinator can drop its "no key" note.
+    var onChange: () -> Void = {}
+
     @State private var draft = ""
     @State private var editing = false
     @State private var saved = GeminiKey.exists
+    @State private var confirmingDelete = false
     @State private var status: String?
     @State private var error: String?
-    @State private var confirmingDelete = false
     @FocusState private var fieldFocused: Bool
 
     var body: some View {
@@ -213,12 +216,28 @@ private struct GeminiKeyRow: View {
                         editing = true
                         fieldFocused = true
                     }
+                    .buttonStyle(.bordered)
                     .accessibilityIdentifier("geminiKeyChange")
-                    Button(role: .destructive) {
-                        confirmingDelete = true
-                    } label: {
-                        Text("امسح")
+                }
+                if confirmingDelete {
+                    // Confirmed in place, not in a dialog: a sheet on a form row can fail to
+                    // appear, and then the button looks dead.
+                    HStack(spacing: 12) {
+                        Text("تمسح المفتاح من الجهاز؟")
+                            .font(.callout)
+                        Spacer()
+                        Button("امسح", role: .destructive) { erase() }
+                            .buttonStyle(.borderedProminent)
+                            .accessibilityIdentifier("geminiKeyDeleteConfirm")
+                        Button("إلغاء") { confirmingDelete = false }
+                            .buttonStyle(.bordered)
+                            .accessibilityIdentifier("geminiKeyDeleteCancel")
                     }
+                } else {
+                    Button(role: .destructive) { confirmingDelete = true } label: {
+                        Label("امسح المفتاح", systemImage: "trash")
+                    }
+                    .buttonStyle(.bordered)
                     .accessibilityIdentifier("geminiKeyDelete")
                 }
             } else {
@@ -243,28 +262,20 @@ private struct GeminiKeyRow: View {
                     .buttonStyle(.borderedProminent)
                     .disabled(draft.trimmingCharacters(in: .whitespaces).isEmpty)
                     .accessibilityIdentifier("geminiKeySave")
+                if saved {
+                    Button("إلغاء") { editing = false; draft = "" }
+                        .buttonStyle(.bordered)
+                        .accessibilityIdentifier("geminiKeyCancel")
+                }
             }
             if let status {
                 Text(status).font(.caption).foregroundStyle(.green)
+                    .accessibilityIdentifier("geminiKeyStatus")
             }
             if let error {
                 Text(error).font(.caption).foregroundStyle(.red)
+                    .accessibilityIdentifier("geminiKeyError")
             }
-        }
-        .contentShape(Rectangle())
-        .onTapGesture {
-            if !saved || editing { fieldFocused = true }
-        }
-        .confirmationDialog("تمسح مفتاح Gemini من الجهاز؟", isPresented: $confirmingDelete, titleVisibility: .visible) {
-            Button("امسح المفتاح", role: .destructive) {
-                GeminiKey.delete()
-                saved = GeminiKey.exists
-                editing = false
-                draft = ""
-                error = nil
-                status = "انمسح المفتاح. رح يرجع النص من ترجمة Apple على الجهاز."
-            }
-            Button("إلغاء", role: .cancel) {}
         }
     }
 
@@ -280,8 +291,29 @@ private struct GeminiKeyRow: View {
             error = nil
             // Length only: enough to show something landed, nothing of the key itself on screen.
             status = "تم حفظ المفتاح، \(key.count) حرف. من الآن كل جملة تمر على Gemini."
+            onChange()
         } catch {
-            self.error = error.localizedDescription
+            status = nil
+            self.error = "ما انحفظ المفتاح: \(error.localizedDescription)"
+        }
+    }
+
+    private func erase() {
+        confirmingDelete = false
+        switch GeminiKey.delete() {
+        case .success:
+            saved = GeminiKey.exists
+            editing = false
+            draft = ""
+            error = nil
+            status = saved
+                ? "لسا في مفتاح محفوظ. جرّب تعيد فتح التطبيق."
+                : "انمسح المفتاح من الجهاز. رح يرجع النص من ترجمة Apple على الجهاز."
+            onChange()
+        case .failure(let failure):
+            saved = GeminiKey.exists
+            status = nil
+            error = "ما انمسح المفتاح: \(failure.localizedDescription)"
         }
     }
 }

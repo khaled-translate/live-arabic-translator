@@ -47,13 +47,24 @@ enum GeminiKey {
         }
     }
 
-    /// Wipes the stored key. The app then falls back to Apple's on-device translation.
-    static func delete() {
+    /// Wipes the stored key and says whether it is really gone. A delete that reports success
+    /// without checking is how a button ends up looking live and doing nothing.
+    @discardableResult
+    static func delete() -> Result<Void, Error> {
         let base: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
             kSecAttrAccount as String: account
         ]
-        SecItemDelete(base as CFDictionary)
+        let status = SecItemDelete(base as CFDictionary)
+        let leftBehind = (try? read())?.isEmpty == false
+        if leftBehind {
+            return .failure(NSError(domain: NSOSStatusErrorDomain, code: Int(status),
+                                    userInfo: [NSLocalizedDescriptionKey: "the key is still in the keychain (OSStatus \(status))"]))
+        }
+        if status == errSecSuccess || status == errSecItemNotFound {
+            return .success(())
+        }
+        return .failure(NSError(domain: NSOSStatusErrorDomain, code: Int(status)))
     }
 }

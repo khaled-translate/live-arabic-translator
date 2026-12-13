@@ -41,6 +41,12 @@ final class TranslationCoordinator: ObservableObject {
 
     private var notedMissingKey = false
 
+    /// The key was saved or erased from the app screen. Nothing is cached between lines, but the
+    /// one-time "no key" note has to be able to speak again.
+    func keyDidChange() {
+        notedMissingKey = false
+    }
+
     private func note(_ text: String) {
         onStatus?(text)
     }

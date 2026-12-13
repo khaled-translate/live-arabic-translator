@@ -22,6 +22,10 @@ final class PiPManager: NSObject, ObservableObject {
     private var lastPixelBuffer: CVPixelBuffer?
     /// Called when the system stops the window while the app did not ask for it.
     var onStoppedBySystem: (() -> Void)?
+    /// Called when he closed the window with its own close button.
+    var onStoppedByUser: (() -> Void)?
+    /// True while the app itself is taking the window down, so the delegate can tell the two apart.
+    private var stoppingByUs = false
     /// The outcome of a start attempt, so the app log says what actually happened instead of
     /// reporting the state a millisecond after asking.
     var onLog: ((String) -> Void)?
@@ -50,10 +54,13 @@ final class PiPManager: NSObject, ObservableObject {
         show(text)
     }
 
-    func start(placeholder: String? = nil) {
+    /// Builds the controller and puts a frame in the layer without opening a window, so the
+    /// window can be asked for the instant the app leaves the foreground.
+    @discardableResult
+    func prepare(placeholder: String? = nil) -> Bool {
         guard isSupported else {
             lastError = "Picture in Picture is not available here."
-            return
+            return false
         }
         configureAudioSession()
         setupTimebaseIfNeeded()
@@ -63,7 +70,9 @@ final class PiPManager: NSObject, ObservableObject {
                                                                     playbackDelegate: self)
             let controller = AVPictureInPictureController(contentSource: source)
             controller.delegate = self
-            controller.canStartPictureInPictureAutomaticallyFromInline = true
+            // Off on purpose: with it on, iOS reopens the window after every close, which is
+            // why the small x looked like it did nothing.
+            controller.canStartPictureInPictureAutomaticallyFromInline = false
             self.controller = controller
         }
 
@@ -71,7 +80,16 @@ final class PiPManager: NSObject, ObservableObject {
             // Never leave the window looking idle: say what the current source is waiting for.
             show(placeholder ?? "بانتظار الصوت…")
         }
+        refreshLastFrame()
+        return controller != nil
+    }
+
+    func start(placeholder: String? = nil) {
         lastError = nil
+        guard prepare(placeholder: placeholder) else {
+            if lastError == nil { lastError = "Picture in Picture could not be created." }
+            return
+        }
         guard let controller else {
             lastError = "Picture in Picture could not be created."
             return
@@ -125,11 +143,18 @@ final class PiPManager: NSObject, ObservableObject {
         }
     }
 
+    /// Takes the window down for real: the controller is told to stop, the layer is emptied so no
+    /// stale frame is left playing, and the state is cleared whatever the controller answers.
     func stop() {
-        controller?.stopPictureInPicture()
+        let wasUp = controller?.isPictureInPictureActive ?? false
+        if let controller, wasUp {
+            stoppingByUs = true
+            controller.stopPictureInPicture()
+        }
         isActive = false
-        hasCaption = false
-        lastCaption = ""
+        // The frame stays in the layer on purpose: the same layer is the caption preview inside
+        // the app, and emptying it would blank the screen he is looking at.
+        onLog?("pip: stop requested; window was up=\(wasUp)")
     }
 
     /// Re-enqueues the last frame. A Picture in Picture window with no frames for a long stretch
@@ -209,14 +234,19 @@ extension PiPManager: AVPictureInPictureControllerDelegate {
     }
 
     func pictureInPictureControllerDidStopPictureInPicture(_ pictureInPictureController: AVPictureInPictureController) {
-        let wasPossible = pictureInPictureController.isPictureInPicturePossible
+        let ours = stoppingByUs
+        stoppingByUs = false
         isActive = false
         hasCaption = false
         lastCaption = ""
-        // Who stopped it matters: the user closing the window is fine, the system taking it away
-        // while a broadcast runs is not, and the two look identical from the app otherwise.
-        onLog?("pip: stopped (still possible=\(wasPossible), app was \(UIApplication.shared.applicationState == .active ? "active" : "in the background"))")
-        onStoppedBySystem?()
+        onLog?("pip: stopped (asked by us=\(ours), app was \(UIApplication.shared.applicationState == .active ? "active" : "in the background"))")
+        guard !ours else { return }
+        if UIApplication.shared.applicationState == .active {
+            // He pressed the window's own close button.
+            onStoppedByUser?()
+        } else {
+            onStoppedBySystem?()
+        }
     }
 
     func pictureInPictureController(_ pictureInPictureController: AVPictureInPictureController,

@@ -13,6 +13,9 @@ final class SessionViewModel: ObservableObject {
     @Published var speechAuthorization = "Not requested"
     @Published var onDeviceSpeech = false
     @Published var pipActive = false
+    /// What he asked for with the switch. The window itself only opens when the app goes away,
+    /// because a floating window over our own screens covers the controls he needs.
+    @Published var floatingEnabled = false
     @Published var pipError: String?
     @Published var sourceLanguage = SharedConfig.defaultSourceLanguage
     @Published var activeLanguage = SharedConfig.defaultSourceLanguage
@@ -113,8 +116,7 @@ final class SessionViewModel: ObservableObject {
         if framesReceived == 1 {
             log("First ring frame: \(frame.samples.count) samples at \(Int(frame.sampleRate))Hz")
             if !pip.isActive {
-                toggleFloatingCaptions()
-                log("Audio arrived, asked for the floating window")
+                armFloatingWindow(reason: "audio arrived")
             }
             if pip.isActive { pip.show("وصل الصوت. عم يسمع…") }
         }
@@ -259,21 +261,43 @@ final class SessionViewModel: ObservableObject {
             Task { @MainActor in
                 guard let self, self.isRunning else { return }
                 if UIApplication.shared.applicationState == .active {
-                    self.log("Floating window was stopped by the system; asking for it again")
-                    self.toggleFloatingCaptions()
+                    // Restarting it here would put it back on top of the app, which is the bug he
+                    // hit. It is armed, so it opens again the next time he leaves the app.
+                    self.log("Floating window stopped while the app was in front; it stays closed until you leave the app")
                 } else {
-                    // AVKit answers a start from the background with -1001, so never ask there.
-                    // The window comes back on its own when the app returns to the front.
                     self.log("Floating window was stopped by the system while the app was in the background; not asking from here")
                 }
+            }
+        }
+        pip.onStoppedByUser = { [weak self] in
+            Task { @MainActor in
+                guard let self else { return }
+                // He closed it with its own close button: honour that and do not reopen it.
+                self.floatingEnabled = false
+                self.pipActive = false
+                self.log("Floating window closed from its own close button; switch is off")
+            }
+        }
+        NotificationCenter.default.addObserver(forName: UIApplication.willResignActiveNotification,
+                                               object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in
+                guard let self, self.floatingEnabled, self.isRunning, !self.pip.isActive else { return }
+                self.log("Leaving the app; opening the floating window")
+                self.pip.start(placeholder: self.placeholderText)
+                self.pipActive = self.pip.isActive
+                self.pipError = self.pip.lastError
+                if let error = self.pip.lastError { self.log("Floating window: \(error)") }
             }
         }
         NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification,
                                                object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor in
-                guard let self, self.isRunning, !self.pip.isActive, self.framesReceived > 0 else { return }
-                self.log("App is in front again with audio arriving; asking for the floating window")
-                self.toggleFloatingCaptions()
+                guard let self else { return }
+                if self.pip.isActive {
+                    self.pip.stop()
+                    self.log("Back in the app; closed the floating window so it cannot cover the app")
+                }
+                self.pipActive = self.pip.isActive
             }
         }
         pip.$isActive
@@ -318,10 +342,9 @@ final class SessionViewModel: ObservableObject {
         // Picture in Picture needs the caption layer on screen and the app in the foreground to
         // start. Starting it here means it is already running before the first broadcast.
         if !pip.isActive {
-            toggleFloatingCaptions()
-            // The result arrives on the delegate; saying it here reported a state from before the
-            // system had answered, which is how "unknown reason" reached the log.
-            log("Floating captions: asked for the window, waiting for the system")
+            // Prepared here, opened when he leaves the app: a window opened now would sit on top
+            // of this screen.
+            armFloatingWindow(reason: "broadcast started")
         }
     }
 
@@ -459,20 +482,37 @@ final class SessionViewModel: ObservableObject {
         log("Stopped")
     }
 
-    func toggleFloatingCaptions() {
-        if pip.isActive {
+    /// Called when the key is saved or erased on the app screen.
+    func keyDidChange() {
+        translator.keyDidChange()
+        log(GeminiKey.exists ? "gemini key saved from the app screen" : "gemini key erased from the app screen")
+    }
+
+    func setFloatingEnabled(_ on: Bool) {
+        floatingEnabled = on
+        guard on else {
             pip.stop()
             pipActive = false
+            pipError = nil
+            log("Floating window off")
             return
         }
-        pip.start(placeholder: placeholderText)
-        pipActive = pip.isActive
+        // Arm it now: build the controller and put a frame in the layer, but do not open a window
+        // while he is in the app. The window opens when the app goes to the background.
+        _ = pip.prepare(placeholder: placeholderText)
         pipError = pip.lastError
-        // The window opens with a line for the source in use; replace it once audio is here.
-        if pip.isActive, framesReceived > 0 { pip.show("وصل الصوت. عم يسمع…") }
-        if let error = pip.lastError {
-            log("Floating window: \(error)")
-        }
+        log("Floating window armed; it opens when you leave the app")
+        if let error = pip.lastError { log("Floating window: \(error)") }
+    }
+
+    /// Readies the window without opening it. Called when audio arrives or a broadcast starts, so
+    /// the window can open the instant he leaves the app and never while he is in it.
+    func armFloatingWindow(reason: String) {
+        guard !pip.isActive else { return }
+        floatingEnabled = true
+        _ = pip.prepare(placeholder: placeholderText)
+        pipError = pip.lastError
+        log("Floating window armed (\(reason)); it opens when you leave the app")
     }
 
     /// Tells him what the floating window is waiting for instead of sitting there with a placeholder.
@@ -785,8 +825,7 @@ final class SessionViewModel: ObservableObject {
             let head = frame.samples.prefix(5).map { String(format: "%.4f", $0) }.joined(separator: ",")
             log("First frame from \(source.title): \(frame.samples.count) samples at \(Int(frame.sampleRate))Hz, first5 [\(head)]")
             if !pip.isActive {
-                toggleFloatingCaptions()
-                log("Audio arrived, asked for the floating window")
+                armFloatingWindow(reason: "audio arrived")
             }
             if pip.isActive { pip.show("وصل الصوت. عم يسمع…") }
         }
